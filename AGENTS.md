@@ -50,6 +50,7 @@ Chorelist: offline-first PWA for shared household chores (recurring tasks, remin
 - Existing data: migration `2026_11_10_090000_remove_local_login_from_linked_accounts` (passwords, passkeys, remember tokens, reset tokens and sessions of linked accounts; linked users log in again once). Unlinked accounts are untouched; accounts without password and without `oidc_sub` can still use "Forgot your password?".
 - Emergency addresses (`AUTH_LOCAL_EMERGENCY_EMAILS`) must stay unlinked (with `AUTH_LOCAL_ENABLED=false` they are the only password login). Way back (provider gone, lost provider account): `users:unlink-oidc {emails*} {--all}` unlinks without password, the users then use "Forgot your password?".
 - Tests: `OidcLinkedAccountTest` (shared Socialite mock `Tests\Feature\Concerns\MocksOidcProvider`).
+- Temporary diagnostics (users signed out after a while, same as Shoppinglist): `LogRejectedRememberCookie` logs why a remember cookie did not sign in (reason, path, IP, user agent; once per cookie and 10 min), `User::booted()` logs every `remember_token` change (sha256 fingerprints, trace, request or command). Tests `AuthDiagnosticsTest`. Remove all of it once the cause is found.
 
 ### OIDC login button and local test
 
