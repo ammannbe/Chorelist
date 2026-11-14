@@ -1283,7 +1283,7 @@ Alpine.data('chorelist', () => ({
     get notificationKinds() {
         return [
             { kind: 'reminder', label: this.$t('Reminders'), hint: this.$t('As set per task, e.g. on the due date or a day before.') },
-            { kind: 'overdue', label: this.$t('Overdue tasks'), hint: this.$t('Once, the day after a task was due.') },
+            { kind: 'overdue', label: this.$t('Overdue tasks'), hint: this.$t('The day after a task was due, then every 4 to 7 days.') },
             { kind: 'completed', label: this.$t('Done by others'), hint: this.$t('When another member did a task.') },
             { kind: 'task_changed', label: this.$t('Changed tasks'), hint: this.$t('When another member adds, changes or deletes a task.') },
             { kind: 'list_shared', label: this.$t('Shared lists'), hint: this.$t('When someone shares a list with you.') },

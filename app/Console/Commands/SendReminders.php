@@ -27,6 +27,9 @@ use Illuminate\Support\Facades\DB;
 #[Description('Send due task reminders, overdue notices and the weekly summary')]
 class SendReminders extends Command
 {
+    /** Overdue notices are repeated after a random gap within these days (stable per occurrence). */
+    public const OVERDUE_REPEAT_DAYS = [4, 7];
+
     public function handle(): int
     {
         $sent = 0;
@@ -123,7 +126,11 @@ class SendReminders extends Command
 
         if ($state['status'] === 'overdue') {
             // With the due date: a postponed occurrence is reported again.
-            return [["o:{$task->id}:{$state['occurrence']}:{$state['due']}", new TaskReminder($task, 'overdue', $state)]];
+            $key = "o:{$task->id}:{$state['occurrence']}:{$state['due']}";
+            $days = -$this->days($today, $state['due']);
+            $round = self::overdueRound($key, $days);
+
+            return [[$round === 0 ? $key : "{$key}:{$round}", new TaskReminder($task, 'overdue', $state, $days)]];
         }
 
         $daysLeft = $this->days($today, $state['due']);
@@ -185,6 +192,26 @@ class SendReminders extends Command
         }
 
         return $new;
+    }
+
+    /**
+     * Round of the overdue notice for a task overdue for the given days: the first one the day
+     * after the due date (round 0), then one every 4 to 7 days. The gaps are derived from the key,
+     * so every run computes the same rounds and a missed day (absence) is sent later.
+     */
+    public static function overdueRound(string $key, int $days): int
+    {
+        [$min, $max] = self::OVERDUE_REPEAT_DAYS;
+        $round = 0;
+        $day = 1;
+        while (true) {
+            $gap = $min + crc32("{$key}:{$round}") % ($max - $min + 1);
+            if ($day + $gap > $days) {
+                return $round;
+            }
+            $day += $gap;
+            $round++;
+        }
     }
 
     /** Days from a to b. */

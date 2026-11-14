@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Console\Commands\SendReminders;
 use App\Models\Absence;
 use App\Models\Completion;
 use App\Models\Task;
@@ -116,6 +117,54 @@ class ReminderTest extends TestCase
         $this->artisan('reminders:send');
 
         Notification::assertSentToTimes($this->user, TaskReminder::class, 1);
+    }
+
+    public function test_overdue_tasks_are_reported_again_every_4_to_7_days(): void
+    {
+        // Due Monday 2 November, never done.
+        $this->task(['mode' => 'once', 'rrule' => null, 'starts_on' => '2026-11-02']);
+        $sentOn = [];
+        foreach (range(3, 40) as $day) {
+            Carbon::setTestNow(Carbon::parse('2026-11-01 09:00', 'Europe/Zurich')->addDays($day - 1));
+            $before = Notification::sent($this->user, TaskReminder::class)->count();
+            $this->artisan('reminders:send');
+            $this->artisan('reminders:send');
+            if (Notification::sent($this->user, TaskReminder::class)->count() > $before) {
+                $sentOn[] = $day;
+            }
+        }
+
+        $this->assertSame(3, $sentOn[0]);
+        $this->assertGreaterThanOrEqual(6, count($sentOn));
+        foreach (array_slice($sentOn, 1) as $i => $day) {
+            $this->assertContains($day - $sentOn[$i], [4, 5, 6, 7]);
+        }
+    }
+
+    public function test_overdue_rounds_are_stable_and_4_to_7_days_apart(): void
+    {
+        $rounds = array_map(fn ($days) => SendReminders::overdueRound('o:x:2026-11-02:2026-11-02', $days), range(1, 60));
+
+        $this->assertSame(0, $rounds[0]);
+        $this->assertSame(0, $rounds[3]);
+        $changes = array_keys(array_filter($rounds, fn ($round, $i) => $i > 0 && $round !== $rounds[$i - 1], ARRAY_FILTER_USE_BOTH));
+        $previous = 0;
+        foreach ($changes as $day) {
+            $this->assertContains($day - $previous, [4, 5, 6, 7]);
+            $previous = $day;
+        }
+    }
+
+    public function test_notifications_show_the_emoji_of_the_task_or_its_list(): void
+    {
+        $this->task(['icon' => '🛁', 'reminders' => [2]]);
+        $this->list->forceFill(['icon' => '🏠'])->save();
+        $this->task(['title' => 'Boden', 'reminders' => [2]]);
+
+        $this->artisan('reminders:send');
+
+        Notification::assertSentTo($this->user, TaskReminder::class, fn ($n) => $n->toMail($this->user)->subject === '🛁 Bad putzen');
+        Notification::assertSentTo($this->user, TaskReminder::class, fn ($n) => $n->toMail($this->user)->subject === '🏠 Boden');
     }
 
     public function test_postponed_occurrences_are_reminded_again(): void

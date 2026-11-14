@@ -23,11 +23,11 @@ class TaskChanged extends ChoreNotification
 
     protected function title(): string
     {
-        return [
+        return $this->withIcon($this->task, [
             'created' => __('New task'),
             'updated' => __('Task changed'),
             'deleted' => __('Task deleted'),
-        ][$this->action];
+        ][$this->action]);
     }
 
     protected function body(): string

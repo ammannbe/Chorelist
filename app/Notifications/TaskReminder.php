@@ -31,9 +31,9 @@ class TaskReminder extends ChoreNotification
 
     protected function title(): string
     {
-        return $this->reason === 'overdue'
+        return $this->withIcon($this->task, $this->reason === 'overdue'
             ? __('Overdue: :task', ['task' => $this->task->title])
-            : $this->task->title;
+            : $this->task->title);
     }
 
     protected function body(): string
@@ -42,7 +42,9 @@ class TaskReminder extends ChoreNotification
         $list = $this->task->taskList?->name ?? '';
 
         return match ($this->reason) {
-            'overdue' => __('Was due on :date (:list).', ['date' => $this->date($this->state['due']), 'list' => $list]),
+            'overdue' => $this->days > 1
+                ? __('Was due on :date, overdue for :days days (:list).', ['date' => $this->date($this->state['due']), 'days' => $this->days, 'list' => $list])
+                : __('Was due on :date (:list).', ['date' => $this->date($this->state['due']), 'list' => $list]),
             'on_demand' => $this->state['last_done']
                 ? trans_choice('Last done :days day ago (:list).|Last done :days days ago (:list).', $this->days, ['days' => $this->days, 'list' => $list])
                 : __('Not done yet (:list).', ['list' => $list]),

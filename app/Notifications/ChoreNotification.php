@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Models\Task;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -62,6 +63,14 @@ abstract class ChoreNotification extends Notification implements ShouldQueue
             ->badge('/favicon-96x96.png')
             ->tag($this->tag())
             ->data(['url' => $this->path()]);
+    }
+
+    /** Title with the emoji of the task (or its list) in front. */
+    protected function withIcon(Task $task, string $title): string
+    {
+        $icon = trim((string) ($task->icon ?: $task->taskList?->icon));
+
+        return $icon === '' ? $title : "{$icon} {$title}";
     }
 
     /** Push notifications with the same tag replace each other. */

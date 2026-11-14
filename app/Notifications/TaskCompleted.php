@@ -20,7 +20,7 @@ class TaskCompleted extends ChoreNotification
 
     protected function title(): string
     {
-        return __(':task done', ['task' => $this->task->title]);
+        return $this->withIcon($this->task, __(':task done', ['task' => $this->task->title]));
     }
 
     protected function body(): string
