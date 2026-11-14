@@ -836,5 +836,19 @@
     "Password changed.": "Passwort geändert.",
     "Link now": "Jetzt verknüpfen",
     "One account for all Narrenhaus apps: sign in once, households and unlocked features everywhere.": "Ein Konto für alle Narrenhaus-Apps: einmal anmelden, Haushalte und Freischaltungen überall.",
-    "Registering is not possible here.": "Eine Registrierung ist hier nicht möglich."
+    "Registering is not possible here.": "Eine Registrierung ist hier nicht möglich.",
+    "News": "Neuigkeiten",
+    "News, :count unread": "Neuigkeiten, :count ungelesen",
+    "New features and notices. Maintenance notices come by email even without a check mark, until you unsubscribe with the link in the email.": "Neue Funktionen und Hinweise. Wartungshinweise kommen auch ohne Häkchen per E-Mail, bis du dich über den Link in der E-Mail abmeldest.",
+    "No news at the moment.": "Im Moment keine Neuigkeiten.",
+    "Maintenance": "Wartung",
+    "Read more": "Weiterlesen",
+    "Learn more": "Mehr erfahren",
+    "You get this email because of your settings in :app.": "Du erhältst diese E-Mail wegen deiner Einstellungen in :app.",
+    "Unsubscribe from news by email": "Neuigkeiten per E-Mail abbestellen",
+    "News by email": "Neuigkeiten per E-Mail",
+    "You no longer get news of :app by email.": "Du erhältst keine Neuigkeiten von :app mehr per E-Mail.",
+    "You can turn them on again in the notification settings of the app.": "Du kannst sie in den Benachrichtigungs-Einstellungen der App wieder einschalten.",
+    "Unsubscribe :email from the news of :app by email?": ":email von den Neuigkeiten von :app per E-Mail abmelden?",
+    "This also stops the maintenance notices. Reminders and other notifications stay as set.": "Damit kommen auch keine Wartungshinweise mehr. Erinnerungen und andere Benachrichtigungen bleiben, wie eingestellt."
 }

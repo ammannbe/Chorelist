@@ -1,6 +1,8 @@
 <?php
 
+use App\Announcements\Announcements;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\Auth\OidcController;
 use App\Http\Controllers\HouseholdController;
 use App\Http\Controllers\HouseholdInvitationController;
@@ -31,6 +33,13 @@ Route::middleware('throttle:20,1')->group(function () {
 // Calendar subscription, authenticated by the secret token in the URL.
 Route::get('ical/{token}.ics', [IcalController::class, 'show'])->middleware('throttle:60,1')->name('ical.show');
 
+// Unsubscribe link of the announcement mails (signed, no login). The POST is also the one-click unsubscribe of mail
+// clients (List-Unsubscribe-Post), so it is excluded from the CSRF check (bootstrap/app.php).
+Route::middleware(['signed', 'throttle:20,1'])->group(function () {
+    Route::get('announcements/unsubscribe/{user}', [AnnouncementController::class, 'unsubscribeForm'])->name('announcements.unsubscribe');
+    Route::post('announcements/unsubscribe/{user}', [AnnouncementController::class, 'unsubscribe'])->name('announcements.unsubscribe.store');
+});
+
 Route::middleware('auth')->group(function () {
     Route::get('me', fn (Request $request) => [
         'email' => $request->user()->email,
@@ -53,6 +62,8 @@ Route::middleware('auth')->group(function () {
         'households' => $request->user()->households()->orderBy('name')->get()
             ->map(fn (Household $household) => ['id' => $household->uuid, 'name' => $household->name, 'role' => $household->pivot->role])->all(),
         'household_invitations' => $request->user()->householdInvitations()->count(),
+        // Announcements of the AccountManager (bell, banner, notification kind "announcement").
+        'announcements' => Announcements::enabled(),
     ])->name('me');
     Route::put('preferences', [PreferenceController::class, 'update'])->name('preferences.update');
 
@@ -64,6 +75,10 @@ Route::middleware('auth')->group(function () {
     Route::delete('account/oidc', [OidcController::class, 'destroy'])->name('oidc.unlink');
     // "Later" on the banner "Link with …" (AUTH_OIDC_NUDGE).
     Route::post('account/oidc-nudge', [AccountController::class, 'dismissOidcNudge'])->middleware('throttle:30,1')->name('oidc.nudge.dismiss');
+
+    // Announcements (bell, banner): offline the app shows the last answer kept on the device.
+    Route::get('announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
+    Route::post('announcements/reads', [AnnouncementController::class, 'update'])->middleware('throttle:60,1')->name('announcements.reads');
 
     // Invitation links work before the email address is verified (the link proves the invitation).
     Route::get('invite/{token}', [InviteController::class, 'show'])->name('invites.show');

@@ -19,7 +19,7 @@ Chorelist: offline-first PWA for shared household chores (recurring tasks, remin
 - `activities`: history of changes written by the server (list/task created/updated/deleted with field changes, members, postponed, taken back). Pull only.
 - `absences`: holidays of a user, visible (without note) to the members of shared lists.
 - Households (`App\Models\Household`, see below): `households` (uuid, name, `account_manager_household_uuid`, `account_manager_version`, `account_manager_import_status`, `account_manager_shares_hash`), `household_user` (role admin|member, `joined_at`), `household_invitations` (email, `token_hash`, role, `expires_at`, `accepted_at`), shares `task_list_household`, `household_pending_members` (mirrored members without a user yet), `account_manager_webhook_events` (processed event ids, 7 days). Memberships have `direct` (false: only through a household).
-- Server only: `list_invites` (see invitations below), `reminder_deliveries` (each reminder once, pruned after 120 days), `push_subscriptions` (package table), `users.preferences` (JSON), `users.timezone` (set from the device), `users.ical_token`.
+- Server only: `announcements`, `announcement_reads`, `announcement_deliveries` (see «Announcements»), `list_invites` (see invitations below), `reminder_deliveries` (each reminder once, pruned after 120 days), `push_subscriptions` (package table), `users.preferences` (JSON), `users.timezone` (set from the device), `users.ical_token`.
 - Date columns of synced models use `App\Casts\DateOnly` (plain `Y-m-d`; the default date cast would store the millisecond timestamp format of `Syncable`).
 
 ## Schedule
@@ -121,9 +121,18 @@ Same architecture as Shoppinglist:
   leaving), sessions (database driver), then the user. Removing the access is no deletion (`status: none`).
 - Tests: `AccountManagerEntitlementsTest`.
 
+## Announcements from the AccountManager (`ANNOUNCEMENTS_DRIVER=account-manager`)
+
+- Contract: AccountManager `docs/ANNOUNCEMENTS-API.md` (phase 11). `config/announcements.php` (`none` default); active only with the driver and the three `ACCOUNT_MANAGER_*` values (`App\Announcements\Announcements::enabled()`). Same client (`AccountManagerClient::announcements()`, `reportDelivery()`) and webhook as the households.
+- Local copy `announcements` (`account_manager_uuid`, texts de/en as JSON, `body_html` sanitized by the AccountManager, `channels`, `publish_at`, `expires_at`, `remote_updated_at`, `push_sent_at`/`email_sent_at`). `App\Announcements\AnnouncementSync` (cache lock): `GET /api/announcements?since=<server_time of the last answer>` (cache `announcements.server_time`), upsert by uuid (same `updated_at`: nothing), `deleted` deletes; without cursor or `--full` everything missing is deleted. `account-manager:sync-announcements` every 15 minutes, `--full` daily 04:50; the webhook `announcements.changed` (once per `event_id`) queues `App\Jobs\SyncAnnouncements` (unique). AccountManager down: last state stays.
+- Visibility (`Announcement::scopeVisibleTo`): published, not expired, `publish_at` not before the user's registration unless `maintenance`. Texts in the user's language, the other one as fallback.
+- App: `GET /announcements` (bell: channel `in_app`; banner: `banner`), `POST /announcements/reads` (`read`/`dismissed` UUIDs, `announcement_reads` per user). `resources/js/announcements.js` keeps the last answer and pending reads per account in `localStorage` (offline readable, sent when online; not in RxDB: read only data and one flag per user), images via the workbox runtime cache `announcement-images`. Bell in the header, `#/news` (`partials/news.blade.php`, opening marks all read, `#/news/<uuid>` from push), banner `partials/announcement-banner.blade.php` (pattern of the OIDC banner). `/me` `announcements` = enabled.
+- Push/email (`App\Announcements\AnnouncementDelivery`): after every sync the live announcements with the channel and no `*_sent_at` are claimed with an atomic update (overlapping runs), older than `ANNOUNCEMENTS_SEND_MAX_AGE_HOURS` (72) are claimed without sending. `SendAnnouncement` splits the recipients into `SendAnnouncementBatch` jobs (`ANNOUNCEMENTS_BATCH_SIZE`, own batch id), each user is claimed in `announcement_deliveries` (unique announcement/user/channel) before sending; afterwards `POST /api/announcements/{uuid}/deliveries` with the counts of the batch (failures only logged). Nothing after `expires_at`, later changes are not sent again.
+- Opt-in: notification kind `announcement` («Neuigkeiten», default none; only listed with the driver). Push: `push` + a device. Email: `mail`, or `maintenance` to verified addresses unless `preferences.announcement_mail_opt_out` (set by the unsubscribe link and by turning `mail` off, cleared by turning it on). `AnnouncementMail` (body_html, signed unsubscribe link `/announcements/unsubscribe/{user}` without expiry: GET confirmation page, POST unsubscribes, also the one-click POST of `List-Unsubscribe-Post`, CSRF excluded). Tests `AnnouncementTest`, `tests/js/announcements.test.js`.
+
 ## Notifications
 
-- Kinds (`PreferenceController::NOTIFICATIONS`): reminder, overdue, completed, task_changed, list_shared, weekly_summary. Channels per kind: push and/or mail (`users.preferences.notifications`). Muted lists notify nothing.
+- Kinds (`PreferenceController::NOTIFICATIONS`): reminder, overdue, completed, task_changed, list_shared, weekly_summary, announcement (see «Announcements»). Channels per kind: push and/or mail (`users.preferences.notifications`). Muted lists notify nothing.
 - `reminders:send` (scheduled every 5 minutes): per user after their `reminder_time` in their time zone, not while absent: reminders N days before the due date, overdue the day after the due date and then again every 4 to 7 days (`SendReminders::overdueRound()`, gaps derived from the key so every run agrees; round n > 0 adds `:n` to the key), on demand tasks after `remind_after_days`, weekly summary on Mondays. Task notifications put the emoji of the task (or its list) in front of the title (`ChoreNotification::withIcon()`). Every reminder once (`reminder_deliveries`, key per task/kind/occurrence/due date/offset, so a postponed occurrence is reminded again). A user is computed again only on a new day or when their lists, tasks, completions or settings changed (fingerprint in the cache). `reminder_time` is rounded down to 5 minutes. `--dry-run` lists them.
 - Sync changes notify the other members (`App\Support\Notify`, queued after commit); a completion only once, also when taken back and done again.
 - Push endpoints must belong to a known push service (`PushSubscriptionController::PUSH_HOSTS`, the server sends requests there).
@@ -171,6 +180,7 @@ Deployment: `.forgejo/workflows/deploy.yml` (same as Shoppinglist, default URL `
 - Households from the AccountManager: `ddev artisan households:sync`, `ddev artisan households:import [--check]`.
 - Entitlements from the AccountManager: `ddev artisan entitlements:sync`.
 - Users to the AccountManager: `ddev artisan account-manager:report-users`.
+- Announcements from the AccountManager: `ddev artisan account-manager:sync-announcements [--full]`.
 
 ## Rules
 

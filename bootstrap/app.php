@@ -21,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [SetLocale::class, RestrictLocalLogin::class, RestrictLocalRegistration::class, EnsureEntitlementAccess::class]);
         // Changing or resetting the password ends the other sessions.
         $middleware->authenticateSessions();
+        // One-click unsubscribe of the announcement mails (List-Unsubscribe-Post, RFC 8058): signed URL instead of CSRF.
+        $middleware->validateCsrfTokens(except: ['announcements/unsubscribe/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

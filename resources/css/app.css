@@ -75,6 +75,48 @@ html.row-held body {
     cursor: not-allowed;
 }
 
+/* Text of an announcement (body_html of the AccountManager, resources/views/partials/news.blade.php). */
+.announcement-body {
+    overflow-wrap: anywhere;
+}
+
+.announcement-body > * + * {
+    margin-top: 0.75rem;
+}
+
+.announcement-body a {
+    color: var(--color-sky-700);
+    text-decoration: underline;
+}
+
+.announcement-body ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+}
+
+.announcement-body ol {
+    list-style: decimal;
+    padding-left: 1.25rem;
+}
+
+.announcement-body h1,
+.announcement-body h2,
+.announcement-body h3 {
+    font-weight: 600;
+}
+
+.announcement-body code {
+    border-radius: 0.25rem;
+    background-color: var(--color-stone-100);
+    padding: 0 0.25rem;
+}
+
+.announcement-body blockquote {
+    border-left: 3px solid var(--color-stone-300);
+    padding-left: 0.75rem;
+    color: var(--color-stone-600);
+}
+
 @layer components {
     .field {
         @apply rounded-lg border border-stone-300 bg-white px-3 py-2 text-base focus:border-sky-600 focus:outline-none;

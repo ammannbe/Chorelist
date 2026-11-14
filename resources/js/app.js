@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import { accountSettings } from './account.js';
+import { createAnnouncementsStore } from './announcements.js';
 import { oidcNudge } from './oidc-nudge.js';
 import { addRxPlugin } from 'rxdb/plugins/core';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
@@ -61,6 +62,8 @@ Alpine.store('clock', { today: todayIn() });
 Alpine.store('undo', createUndoStore());
 Alpine.store('prefs', createPrefsStore(api));
 Alpine.store('install', createInstallStore());
+// News of the AccountManager: bell, #/news and banner (resources/js/announcements.js).
+Alpine.store('announcements', createAnnouncementsStore(api));
 Alpine.store('push', { supported: pushSupported(), permission: pushPermission(), subscribed: false, busy: false });
 // New app version ready (service worker waiting).
 Alpine.store('update', {
@@ -228,10 +231,20 @@ Alpine.data('chorelist', () => ({
             if (this.route.view === 'edit') this.openForm(id);
             if (this.route.view === 'stats') this.statsPeriod = this.listById(id)?.ranking_period ?? 'all';
             if (this.route.view === 'history') this.historyFilter = { member: '', task: '', missed: true };
+            if (this.route.view === 'news') Alpine.store('announcements').markAllRead();
             window.scrollTo(0, 0);
+            // #/news/<id> (push notification): that announcement.
+            if (this.route.view === 'news' && id) this.$nextTick(() => document.getElementById(`news-${id}`)?.scrollIntoView({ block: 'start' }));
         };
         window.addEventListener('hashchange', parse);
         parse();
+        // News: the account's state on the device, refreshed when the app comes back online or to the foreground.
+        const announcements = Alpine.store('announcements');
+        this.$watch('$store.sync.user', (user) => announcements.connect(user));
+        window.addEventListener('online', () => announcements.refresh());
+        document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && announcements.refresh());
+        // Opening the news marks them as read (also the ones arriving while they are open).
+        this.$watch('$store.announcements.items', () => this.route.view === 'news' && announcements.markAllRead());
         // The form of #/edit/<id> needs the task, which arrives with the local database.
         this.$watch('$store.data.tasks', () => {
             if (this.route.view === 'edit' && !this.form) this.openForm(this.route.id);
@@ -1290,7 +1303,15 @@ Alpine.data('chorelist', () => ({
             { kind: 'task_changed', label: this.$t('Changed tasks'), hint: this.$t('When another member adds, changes or deletes a task.') },
             { kind: 'list_shared', label: this.$t('Shared lists'), hint: this.$t('When someone shares a list with you.') },
             { kind: 'weekly_summary', label: this.$t('Weekly summary'), hint: this.$t('Mondays: what is due this week and last week’s points.') },
+            // ANNOUNCEMENTS_DRIVER=account-manager: opt-in for news by push and email (App\Announcements\AnnouncementDelivery).
+            ...(Alpine.store('sync').user?.announcements
+                ? [{ kind: 'announcement', label: this.$t('News'), hint: this.$t('New features and notices. Maintenance notices come by email even without a check mark, until you unsubscribe with the link in the email.') }]
+                : []),
         ];
+    },
+    /** Date of an announcement (ms) in the UI language, e.g. "14. November 2026". */
+    formatNewsDate(ms) {
+        return ms ? new Date(ms).toLocaleDateString(htmlLang(Alpine.store('i18n').locale), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
     },
     get isIos() {
         return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

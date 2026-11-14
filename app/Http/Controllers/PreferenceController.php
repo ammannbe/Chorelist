@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Announcements\AnnouncementDelivery;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
@@ -11,7 +12,7 @@ class PreferenceController extends Controller
     /**
      * Kinds of notifications; every kind goes out by push, mail, both or not at all.
      */
-    public const NOTIFICATIONS = ['reminder', 'overdue', 'completed', 'task_changed', 'list_shared', 'weekly_summary'];
+    public const NOTIFICATIONS = ['reminder', 'overdue', 'completed', 'task_changed', 'list_shared', 'weekly_summary', 'announcement'];
 
     /**
      * Defaults of the app settings stored per user.
@@ -34,6 +35,8 @@ class PreferenceController extends Controller
             'task_changed' => [],
             'list_shared' => ['mail'],
             'weekly_summary' => [],
+            // News of the AccountManager (ANNOUNCEMENTS_DRIVER=account-manager): opt-in, see App\Announcements\AnnouncementDelivery.
+            'announcement' => [],
         ],
     ];
 
@@ -59,6 +62,15 @@ class PreferenceController extends Controller
             unset($validated['timezone']);
         }
         if (isset($validated['notifications'])) {
+            // Email of announcements: turning it off also stops the maintenance notices (sent by default).
+            if (isset($validated['notifications'][AnnouncementDelivery::KIND])) {
+                $mail = in_array('mail', $validated['notifications'][AnnouncementDelivery::KIND], true);
+                if ($mail) {
+                    $validated[AnnouncementDelivery::OPT_OUT] = false;
+                } elseif (in_array('mail', $user->channelsFor(AnnouncementDelivery::KIND), true)) {
+                    $validated[AnnouncementDelivery::OPT_OUT] = true;
+                }
+            }
             $validated['notifications'] = [...($user->preferences['notifications'] ?? []), ...array_map('array_values', array_map('array_unique', $validated['notifications']))];
         }
         $user->forceFill(['preferences' => [...($user->preferences ?? []), ...$validated]])->save();

@@ -3,6 +3,7 @@
 namespace App\Households;
 
 use App\Entitlements\Entitlements;
+use App\Models\Announcement;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -13,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * API of the AccountManager (docs/HOUSEHOLDS-API.md there, section 3, docs/ENTITLEMENTS-API.md, section 4, and
- * docs/SERVICE-USERS-API.md for the users of this app):
+ * docs/SERVICE-USERS-API.md for the users of this app, docs/ANNOUNCEMENTS-API.md for the announcements):
  * HTTP Basic with the service key and the service secret. Every failure is a AccountManagerUnavailable, 404 is an answer.
  *
  * @phpstan-type EntitlementSnapshot array{sub: string, status: string, admin: bool, features: list<string>, version: int}
@@ -188,6 +189,116 @@ class AccountManagerClient
             ->put('service-users', ['users' => $users, 'complete' => $complete]));
 
         return ['upserted' => (int) $response->json('upserted', 0), 'removed' => (int) $response->json('removed', 0)];
+    }
+
+    /**
+     * Published announcements of this service (ANNOUNCEMENTS-API.md 3.2): with $since only the changed ones and the
+     * UUIDs no longer visible since then, without it all of them (complete list, deleted is empty). Invalid entries
+     * are left out (logged by the caller through $invalid).
+     *
+     * @param  list<string>  $invalid  UUIDs (or "?") of entries that failed the validation
+     * @return array{data: list<array<string, mixed>>, deleted: list<string>, server_time: string}
+     */
+    public function announcements(?string $since, array &$invalid = []): array
+    {
+        $response = $this->send(fn (PendingRequest $http) => $http->get('announcements', $since === null ? [] : ['since' => $since]));
+
+        $serverTime = $response->json('server_time');
+        $deleted = $response->json('deleted') ?? [];
+        if (! is_string($serverTime) || strtotime($serverTime) === false || ! is_array($deleted)) {
+            throw new AccountManagerUnavailable('The AccountManager returned an unexpected answer.');
+        }
+
+        $data = [];
+        foreach ($this->list($response->json('data')) as $announcement) {
+            try {
+                $data[] = self::validAnnouncement($announcement);
+            } catch (ValidationException) {
+                $invalid[] = is_array($announcement) && is_string($announcement['uuid'] ?? null) ? $announcement['uuid'] : '?';
+            }
+        }
+
+        return [
+            'data' => $data,
+            'deleted' => array_values(array_map(fn ($uuid) => strtolower((string) $uuid), array_filter($deleted, 'is_string'))),
+            'server_time' => $serverTime,
+        ];
+    }
+
+    /**
+     * Reports how many emails or push notifications one batch of this app sent (ANNOUNCEMENTS-API.md 3.3). The
+     * same batch again replaces its numbers. False if the announcement is unknown there (404).
+     */
+    public function reportDelivery(string $uuid, string $channel, int $sent, int $failed, string $batch): bool
+    {
+        $response = $this->send(fn (PendingRequest $http) => $http->post('announcements/'.rawurlencode($uuid).'/deliveries', [
+            'channel' => $channel,
+            'sent' => $sent,
+            'failed' => $failed,
+            'batch' => $batch,
+        ]), allowNotFound: true);
+
+        return ! $response->notFound();
+    }
+
+    /**
+     * Validates one announcement of the API (3.1). Texts per language (null when missing), unknown channels
+     * dropped, links only http(s).
+     *
+     * @return array{uuid: string, type: string, title: array<string, string|null>, body_html: array<string, string|null>, excerpt: array<string, string|null>, channels: list<string>, link: string|null, image_url: string|null, publish_at: string, expires_at: string|null, updated_at: string|null}
+     *
+     * @throws ValidationException
+     */
+    public static function validAnnouncement(mixed $announcement): array
+    {
+        /** @var array<string, mixed> $data */
+        $data = Validator::make(['announcement' => $announcement], [
+            'announcement' => ['required', 'array'],
+            'announcement.uuid' => ['required', 'uuid'],
+            'announcement.type' => ['required', 'string', 'max:50'],
+            'announcement.title' => ['required', 'array'],
+            'announcement.title.*' => ['nullable', 'string', 'max:500'],
+            'announcement.body_html' => ['present', 'nullable', 'array'],
+            'announcement.body_html.*' => ['nullable', 'string', 'max:100000'],
+            'announcement.excerpt' => ['present', 'nullable', 'array'],
+            'announcement.excerpt.*' => ['nullable', 'string', 'max:1000'],
+            'announcement.channels' => ['present', 'array'],
+            'announcement.channels.*' => ['string', 'max:50'],
+            'announcement.link' => ['nullable', 'string', 'max:2048'],
+            'announcement.image_url' => ['nullable', 'string', 'max:2048'],
+            'announcement.publish_at' => ['required', 'date'],
+            'announcement.expires_at' => ['nullable', 'date'],
+            'announcement.updated_at' => ['nullable', 'date'],
+        ])->validate()['announcement'];
+
+        $texts = function (mixed $values): array {
+            $values = is_array($values) ? $values : [];
+
+            return array_combine(Announcement::LANGUAGES, array_map(
+                fn (string $language) => is_string($values[$language] ?? null) && trim($values[$language]) !== '' ? $values[$language] : null,
+                Announcement::LANGUAGES,
+            ));
+        };
+        $url = fn (mixed $value): ?string => is_string($value) && preg_match('#^https?://#i', $value) && filter_var($value, FILTER_VALIDATE_URL) ? $value : null;
+
+        $title = $texts($data['title']);
+        if ($title['de'] === null && $title['en'] === null) {
+            throw ValidationException::withMessages(['announcement.title' => 'Title missing.']);
+        }
+
+        return [
+            'uuid' => strtolower((string) $data['uuid']),
+            'type' => in_array($data['type'], Announcement::TYPES, true) ? (string) $data['type'] : 'info',
+            'title' => $title,
+            'body_html' => $texts($data['body_html']),
+            'excerpt' => $texts($data['excerpt']),
+            'channels' => array_values(array_intersect(Announcement::CHANNELS, $data['channels'])),
+            'link' => $url($data['link'] ?? null),
+            'image_url' => $url($data['image_url'] ?? null),
+            'publish_at' => (string) $data['publish_at'],
+            'expires_at' => isset($data['expires_at']) ? (string) $data['expires_at'] : null,
+            'updated_at' => isset($data['updated_at']) ? (string) $data['updated_at'] : null,
+        ];
     }
 
     /**

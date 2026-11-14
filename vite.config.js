@@ -48,6 +48,15 @@ export default defineConfig({
                     urlPattern: ({ request }) => request.mode === 'navigate',
                     handler: 'NetworkOnly',
                     options: { precacheFallback: { fallbackURL: '/' } },
+                }, {
+                    // Images of announcements (AccountManager, image_url changes with the image): readable offline.
+                    urlPattern: ({ request, url }) => request.destination === 'image' && /\/announcements\/[^/]+\/image$/.test(url.pathname),
+                    handler: 'CacheFirst',
+                    options: {
+                        cacheName: 'announcement-images',
+                        expiration: { maxEntries: 50, maxAgeSeconds: 180 * 24 * 60 * 60 },
+                        cacheableResponse: { statuses: [0, 200] },
+                    },
                 }],
                 cleanupOutdatedCaches: true,
                 // Push notifications (public/push-sw.js).

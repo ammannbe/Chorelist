@@ -14,7 +14,7 @@ export const DEFAULTS = {
     reminder_time: '08:00',
     recommendations: true,
     notifications: {
-        reminder: ['push'], overdue: ['push'], completed: [], task_changed: [], list_shared: ['mail'], weekly_summary: [],
+        reminder: ['push'], overdue: ['push'], completed: [], task_changed: [], list_shared: ['mail'], weekly_summary: [], announcement: [],
     },
 };
 
