@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Http\Controllers\PreferenceController;
+use App\Models\Concerns\ReportsToAccountManager;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Translation\HasLocalePreference;
@@ -25,7 +26,7 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
 class User extends Authenticatable implements HasLocalePreference, MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasPushSubscriptions, Notifiable, PasskeyAuthenticatable;
+    use HasFactory, HasPushSubscriptions, Notifiable, PasskeyAuthenticatable, ReportsToAccountManager;
 
     protected static function booted(): void
     {
@@ -54,6 +55,8 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     {
         return [
             'email_verified_at' => 'datetime',
+            'oidc_nudge_dismissed_at' => 'datetime',
+            'last_login_at' => 'datetime',
             'password' => 'hashed',
             'preferences' => 'array',
         ];
