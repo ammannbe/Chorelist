@@ -231,10 +231,8 @@ Alpine.data('chorelist', () => ({
             if (this.route.view === 'edit') this.openForm(id);
             if (this.route.view === 'stats') this.statsPeriod = this.listById(id)?.ranking_period ?? 'all';
             if (this.route.view === 'history') this.historyFilter = { member: '', task: '', missed: true };
-            if (this.route.view === 'news') Alpine.store('announcements').markAllRead();
             window.scrollTo(0, 0);
-            // #/news/<id> (push notification): that announcement.
-            if (this.route.view === 'news' && id) this.$nextTick(() => document.getElementById(`news-${id}`)?.scrollIntoView({ block: 'start' }));
+            if (this.route.view === 'news') this.openNews(id);
         };
         window.addEventListener('hashchange', parse);
         parse();
@@ -243,7 +241,7 @@ Alpine.data('chorelist', () => ({
         this.$watch('$store.sync.user', (user) => announcements.connect(user));
         window.addEventListener('online', () => announcements.refresh());
         document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && announcements.refresh());
-        // Opening the news marks them as read (also the ones arriving while they are open).
+        // While "News" is open, arriving ones are read too (and marked "New").
         this.$watch('$store.announcements.items', () => this.route.view === 'news' && announcements.markAllRead());
         // The form of #/edit/<id> needs the task, which arrives with the local database.
         this.$watch('$store.data.tasks', () => {
@@ -1303,10 +1301,7 @@ Alpine.data('chorelist', () => ({
             { kind: 'task_changed', label: this.$t('Changed tasks'), hint: this.$t('When another member adds, changes or deletes a task.') },
             { kind: 'list_shared', label: this.$t('Shared lists'), hint: this.$t('When someone shares a list with you.') },
             { kind: 'weekly_summary', label: this.$t('Weekly summary'), hint: this.$t('Mondays: what is due this week and last week’s points.') },
-            // ANNOUNCEMENTS_DRIVER=account-manager: opt-in for news by push; email is the setting "News by email".
-            ...(Alpine.store('sync').user?.announcements
-                ? [{ kind: 'announcement', channels: ['push'], label: this.$t('News'), hint: this.$t('New features, hints and maintenance notices') }]
-                : []),
+            // News (kind "announcement", push only) have their own block below (partials/settings.blade.php).
         ];
     },
     /** "News by email": all, only maintenance notices (default) or none. */
@@ -1318,9 +1313,23 @@ Alpine.data('chorelist', () => ({
             localStorage.setItem(USER_KEY, JSON.stringify(sync.user));
         });
     },
+    // ---- news (bell, #/news, banner; resources/js/announcements.js)
+
+    /** Opening "News" marks all shown ones as read; #/news/<id> (push notification, banner) scrolls to one. */
+    openNews(id = null) {
+        Alpine.store('announcements').openNews();
+        if (id) this.$nextTick(() => document.getElementById(`news-${id}`)?.scrollIntoView({ block: 'start' }));
+    },
     /** Date of an announcement (ms) in the UI language, e.g. "14. November 2026". */
-    formatNewsDate(ms) {
+    newsDate(ms) {
         return ms ? new Date(ms).toLocaleDateString(htmlLang(Alpine.store('i18n').locale), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    },
+    /** Badge of an announcement type (same labels and colours in Shoppinglist, feature in the accent colour). */
+    newsType(type) {
+        return {
+            feature: { label: this.$t('New feature'), badge: 'bg-sky-100 text-sky-800' },
+            maintenance: { label: this.$t('Maintenance'), badge: 'bg-amber-100 text-amber-800' },
+        }[type] ?? { label: this.$t('Notice'), badge: 'bg-stone-100 text-stone-700' };
     },
     get isIos() {
         return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

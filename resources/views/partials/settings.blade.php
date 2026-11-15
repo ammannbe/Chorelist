@@ -169,10 +169,8 @@
                         <span class="block text-xs text-stone-500" x-text="entry.hint"></span>
                     </span>
                     <template x-for="channel in ['push', 'mail']" :key="channel">
-                        {{-- News: only push here, email is the setting "News by email" below --}}
-                        <label class="grid cursor-pointer place-items-center" :class="(entry.channels ?? ['push', 'mail']).includes(channel) || 'invisible'"
-                            :aria-hidden="!(entry.channels ?? ['push', 'mail']).includes(channel)">
-                            <input type="checkbox" class="size-5 accent-sky-700" :disabled="!loggedIn || !(entry.channels ?? ['push', 'mail']).includes(channel)"
+                        <label class="grid cursor-pointer place-items-center">
+                            <input type="checkbox" class="size-5 accent-sky-700" :disabled="!loggedIn"
                                 :checked="($store.prefs.notifications[entry.kind] ?? []).includes(channel)"
                                 @change="$store.prefs.toggleChannel(entry.kind, channel)"
                                 :aria-label="`${entry.label}: ${channel === 'push' ? $t('Push') : $t('Email')}`">
@@ -184,20 +182,47 @@
         <p class="mt-2 text-xs text-stone-500" x-text="$t('Neither checked: no notification of this kind. Muted lists send nothing (list settings).')"></p>
     </div>
 
-    {{-- News by email (ANNOUNCEMENTS_DRIVER=account-manager): same setting as Shoppinglist and RecipeManager --}}
-    <label x-show="$store.sync.user?.announcements" class="block space-y-2 rounded-lg border border-stone-200 bg-white p-4">
-        <span class="block" x-text="$t('News by email')"></span>
-        <select class="field w-full" :disabled="busy || !loggedIn || !$store.sync.online" @change="setAnnouncementEmails($event.target.value)">
-            <template x-for="option in [
-                { value: 'all', label: $t('All news') },
-                { value: 'maintenance', label: $t('Only maintenance notices') },
-                { value: 'none', label: $t('No emails') },
-            ]" :key="option.value">
-                <option :value="option.value" x-text="option.label" :selected="($store.sync.user?.announcements?.emails ?? 'maintenance') === option.value"></option>
-            </template>
-        </select>
-        <span class="block text-xs text-stone-500" x-text="$t('Every email has a link to unsubscribe.')"></span>
-    </label>
+    {{-- News (ANNOUNCEMENTS_DRIVER=account-manager): the list, push and email; push and email need consent. Same block
+         in Shoppinglist and Chorelist, only the push control differs (Shoppinglist: this device's subscription,
+         Chorelist: the notification kind "announcement"). --}}
+    <template x-if="loggedIn && $store.announcements.enabled">
+        <div>
+            <h2 class="mb-2 text-sm font-medium text-stone-600" x-text="`🔔 ${$t('News')}`"></h2>
+            <div class="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white">
+                <a href="#/news" class="flex items-center justify-between gap-3 p-4 hover:bg-stone-50">
+                    <span>
+                        <span class="block" x-text="$t('News')"></span>
+                        <span class="block text-sm text-stone-500" x-text="$store.announcements.unread
+                            ? $t(':count unread', { count: $store.announcements.unread })
+                            : $t('New features, hints and maintenance notices')"></span>
+                    </span>
+                    <span aria-hidden="true">›</span>
+                </a>
+                {{-- Push: the kind "announcement" (only push; the devices are set up above) --}}
+                <label class="flex cursor-pointer items-center justify-between gap-3 p-4">
+                    <span>
+                        <span class="block" x-text="$t('News by push')"></span>
+                        <span class="block text-sm text-stone-500" x-text="$t('Get news as push notification.')"></span>
+                    </span>
+                    <input type="checkbox" class="size-5 shrink-0 accent-sky-700" :checked="($store.prefs.notifications.announcement ?? []).includes('push')"
+                        @change="$store.prefs.toggleChannel('announcement', 'push')">
+                </label>
+                <label class="block space-y-2 p-4">
+                    <span class="block" x-text="$t('News by email')"></span>
+                    <select class="field w-full" :disabled="busy || !$store.sync.online" @change="setAnnouncementEmails($event.target.value)">
+                        <template x-for="option in [
+                            { value: 'all', label: $t('All news') },
+                            { value: 'maintenance', label: $t('Only maintenance notices') },
+                            { value: 'none', label: $t('No emails') },
+                        ]" :key="option.value">
+                            <option :value="option.value" x-text="option.label" :selected="($store.sync.user?.announcements?.emails ?? 'maintenance') === option.value"></option>
+                        </template>
+                    </select>
+                    <span class="block text-sm text-stone-500" x-text="$t('Every email has a link to unsubscribe.')"></span>
+                </label>
+            </div>
+        </div>
+    </template>
 
     <label class="flex items-center justify-between gap-3 rounded-lg border border-stone-200 bg-white p-4">
         <span>

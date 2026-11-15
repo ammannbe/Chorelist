@@ -33,18 +33,23 @@ export function mergePending(items, pending) {
     }));
 }
 
-/** Announcements of the bell (channel in_app), newest first as delivered. */
-export function newsItems(items) {
-    return items.filter((item) => item.in_app);
+export function isExpired(announcement, now = Date.now()) {
+    return Boolean(announcement.expires_at) && announcement.expires_at <= now;
 }
 
-export function unreadCount(items) {
-    return newsItems(items).filter((item) => !item.read).length;
+/** Announcements of "News" (channel in_app), newest first; expired ones are hidden also offline. */
+export function newsItems(items, now = Date.now()) {
+    return items.filter((item) => item.in_app && !isExpired(item, now)).sort((a, b) => b.published_at - a.published_at);
 }
 
-/** The banner shown now: the oldest open one, so several are shown one after the other. */
-export function currentBanner(items) {
-    return [...items].reverse().find((item) => item.banner && !item.dismissed) ?? null;
+export function unreadCount(items, now = Date.now()) {
+    return newsItems(items, now).filter((item) => !item.read).length;
+}
+
+/** The banner shown now: the newest one not closed yet (one at a time, same as Shoppinglist). */
+export function bannerItem(items, now = Date.now()) {
+    return items.filter((item) => item.banner && !item.dismissed && !isExpired(item, now))
+        .sort((a, b) => b.published_at - a.published_at)[0] ?? null;
 }
 
 export function createAnnouncementsStore(api, { storage = globalThis.localStorage } = {}) {
@@ -56,17 +61,20 @@ export function createAnnouncementsStore(api, { storage = globalThis.localStorag
         email: null,
         items: [],
         pending: { read: [], dismissed: [] },
+        // Unread when "News" was opened (or arriving while it is open): marked "New" until it is opened again.
+        fresh: [],
+        now: Date.now(),
 
         get unread() {
-            return unreadCount(this.items);
+            return unreadCount(this.items, this.now);
         },
 
         get news() {
-            return newsItems(this.items);
+            return newsItems(this.items, this.now);
         },
 
         get banner() {
-            return currentBanner(this.items);
+            return bannerItem(this.items, this.now);
         },
 
         /**
@@ -77,6 +85,7 @@ export function createAnnouncementsStore(api, { storage = globalThis.localStorag
             if (!user?.email) {
                 this.email = null;
                 this.items = [];
+                this.fresh = [];
                 return;
             }
             if (this.email !== user.email) {
@@ -84,6 +93,7 @@ export function createAnnouncementsStore(api, { storage = globalThis.localStorag
                 this.email = user.email;
                 this.pending = state.pending;
                 this.items = mergePending(state.items, state.pending);
+                this.fresh = [];
             }
             if (this.enabled) this.refresh();
         },
@@ -97,6 +107,7 @@ export function createAnnouncementsStore(api, { storage = globalThis.localStorag
         },
 
         async refresh() {
+            this.now = Date.now();
             if (loading || !this.email || !navigator.onLine) return;
             loading = true;
             try {
@@ -121,9 +132,17 @@ export function createAnnouncementsStore(api, { storage = globalThis.localStorag
             this.flush();
         },
 
-        /** The list was opened: everything in it counts as read. */
+        /** "News" was opened: the unread ones become the fresh ones and all are read. */
+        openNews() {
+            this.fresh = [];
+            this.markAllRead();
+        },
+
+        /** While "News" is open: all shown ones are read, the unread ones are added to the fresh ones. */
         markAllRead() {
-            this.mark(this.news.filter((item) => !item.read).map((item) => item.id), 'read');
+            const unread = this.news.filter((item) => !item.read).map((item) => item.id);
+            if (unread.length) this.fresh = [...new Set([...this.fresh, ...unread])];
+            this.mark(unread, 'read');
         },
 
         dismiss(id) {

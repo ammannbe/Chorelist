@@ -144,6 +144,8 @@ class Announcement extends Model
             'in_app' => $this->hasChannel('in_app'),
             'banner' => $this->hasChannel('banner'),
             'published_at' => $this->publish_at->getTimestampMs(),
+            // Hides it on the device after expiry, also offline (same as Shoppinglist).
+            'expires_at' => $this->expires_at?->getTimestampMs(),
             'read' => $read?->read_at !== null,
             'dismissed' => $read?->dismissed_at !== null,
         ];

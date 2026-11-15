@@ -1,9 +1,9 @@
 {!! $title !!}
 
 {!! $bodyText !!}
-@if ($link)
+@if ($actionUrl)
 
-{!! __('Learn more') !!}: {!! $link !!}
+{!! $actionText !!}: {!! $actionUrl !!}
 @endif
 
 --

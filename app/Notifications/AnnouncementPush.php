@@ -8,23 +8,36 @@ use Illuminate\Notifications\Notification;
 use NotificationChannels\WebPush\WebPushMessage;
 
 /**
- * Push of an announcement (title and excerpt in the user's language), sent by App\Jobs\SendAnnouncementBatch
- * through the WebPush channel directly (it needs the delivery reports). Opens the "News" of the app.
+ * Web Push of an announcement (title and excerpt in the user's language), sent by App\Jobs\SendAnnouncementBatch
+ * through the WebPushChannel directly (it needs the delivery reports); public/push-sw.js shows it and opens the
+ * news (or the link) on click. Same payload as in Shoppinglist.
  */
 class AnnouncementPush extends Notification
 {
-    public function __construct(private Announcement $announcement) {}
+    public function __construct(public Announcement $announcement) {}
 
     public function toWebPush(User $notifiable, Notification $notification): WebPushMessage
     {
-        $locale = $notifiable->preferredLocale() ?? config('app.locale');
+        $locale = $notifiable->preferredLocale() ?? (string) config('app.locale');
 
         return (new WebPushMessage)
-            ->title($this->announcement->text('title', $locale))
-            ->body($this->announcement->text('excerpt', $locale))
+            ->title((string) $this->announcement->text('title', $locale))
+            ->body((string) $this->announcement->text('excerpt', $locale))
             ->icon('/web-app-manifest-192x192.png')
             ->badge('/favicon-96x96.png')
             ->tag('announcement-'.$this->announcement->account_manager_uuid)
-            ->data(['url' => '/#/news/'.$this->announcement->account_manager_uuid]);
+            ->data(['url' => self::path($this->announcement)]);
+    }
+
+    /**
+     * The news in the app, or the link of an announcement that is not listed there.
+     */
+    public static function path(Announcement $announcement): string
+    {
+        if ($announcement->hasChannel('in_app')) {
+            return '/#/news/'.$announcement->account_manager_uuid;
+        }
+
+        return $announcement->link ?? '/';
     }
 }

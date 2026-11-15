@@ -1,4 +1,5 @@
-{{-- Announcement of the AccountManager (App\Mail\AnnouncementMail); body_html is sanitized there. --}}
+{{-- Announcement of the AccountManager (App\Mail\AnnouncementMail); body_html is sanitized there. Same file in
+     Shoppinglist and Chorelist. --}}
 <x-mail::message>
 # {{ $title }}
 
@@ -8,9 +9,9 @@
 @endif
 {!! $bodyHtml !!}
 
-@if ($link)
-<x-mail::button :url="$link">
-{{ __('Learn more') }}
+@if ($actionUrl)
+<x-mail::button :url="$actionUrl">
+{{ $actionText }}
 </x-mail::button>
 @endif
 

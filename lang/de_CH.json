@@ -838,8 +838,6 @@
     "One account for all Narrenhaus apps: sign in once, households and unlocked features everywhere.": "Ein Konto für alle Narrenhaus-Apps: einmal anmelden, Haushalte und Freischaltungen überall.",
     "Registering is not possible here.": "Eine Registrierung ist hier nicht möglich.",
     "News": "Neuigkeiten",
-    "News, :count unread": "Neuigkeiten, :count ungelesen",
-    "No news at the moment.": "Im Moment keine Neuigkeiten.",
     "Maintenance": "Wartung",
     "Read more": "Weiterlesen",
     "Learn more": "Mehr erfahren",
@@ -854,5 +852,12 @@
     "You will no longer get news by email from :app, also no maintenance notices.": "Du erhältst keine Neuigkeiten von :app mehr per E-Mail, auch keine Wartungshinweise.",
     "You can turn them on again in the settings of the app.": "Du kannst sie in den Einstellungen der App wieder einschalten.",
     "Unsubscribe :email from news by email (including maintenance notices)?": ":email von Neuigkeiten per E-Mail abmelden (auch Wartungshinweise)?",
-    "Reminders and other notifications stay as set.": "Erinnerungen und andere Benachrichtigungen bleiben, wie eingestellt."
+    "Reminders and other notifications stay as set.": "Erinnerungen und andere Benachrichtigungen bleiben, wie eingestellt.",
+    "News (:count unread)": "Neuigkeiten (:count ungelesen)",
+    ":count unread": ":count ungelesen",
+    "No news yet.": "Noch keine Neuigkeiten.",
+    "New feature": "Neue Funktion",
+    "Notice": "Hinweis",
+    "News by push": "Neuigkeiten per Push",
+    "Get news as push notification.": "Erhalte Neuigkeiten als Push-Benachrichtigung."
 }

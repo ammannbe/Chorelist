@@ -11,6 +11,7 @@ use App\Mail\AnnouncementMail;
 use App\Models\Announcement;
 use App\Models\AnnouncementRead;
 use App\Models\User;
+use App\Notifications\AnnouncementPush;
 use GuzzleHttp\Psr7\Request as Psr7Request;
 use GuzzleHttp\Psr7\Response as Psr7Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -532,6 +533,35 @@ class AnnouncementTest extends TestCase
         $mail->assertHasSubject('Neu: Wochenplan');
         $this->assertSame('<'.$url.'>', $mail->headers()->text['List-Unsubscribe']);
         $this->assertSame('List-Unsubscribe=One-Click', $mail->headers()->text['List-Unsubscribe-Post']);
+    }
+
+    public function test_a_mail_with_link_points_there(): void
+    {
+        $user = $this->user(['announcement_emails' => 'all']);
+        $announcement = Announcement::query()->create($this->local(self::UUID, ['link' => 'https://help.example.com/weekly-plan']));
+        $mail = new AnnouncementMail($announcement, $user);
+
+        $mail->assertSeeInHtml('https://help.example.com/weekly-plan', false);
+        $mail->assertSeeInText('Mehr erfahren: https://help.example.com/weekly-plan');
+    }
+
+    public function test_a_mail_without_link_opens_the_news_in_the_app(): void
+    {
+        $user = $this->user(['announcement_emails' => 'all']);
+        $announcement = Announcement::query()->create($this->local(self::UUID, ['link' => null, 'image_url' => 'https://cdn.example.com/a.png']));
+        $mail = new AnnouncementMail($announcement, $user);
+
+        $mail->assertSeeInHtml(e(url('/#/news/'.self::UUID)), false);
+        $mail->assertSeeInHtml(config('app.name').' öffnen', false);
+        $mail->assertSeeInHtml('src="https://cdn.example.com/a.png"', false);
+        $mail->assertSeeInText(config('app.name').' öffnen: '.url('/#/news/'.self::UUID));
+    }
+
+    public function test_the_push_of_an_announcement_without_news_opens_its_link(): void
+    {
+        $announcement = Announcement::query()->create($this->local(self::UUID, ['channels' => ['push'], 'link' => 'https://help.example.com/weekly-plan']));
+
+        $this->assertSame('https://help.example.com/weekly-plan', AnnouncementPush::path($announcement));
     }
 
     public function test_unsubscribing_stops_all_announcement_mails(): void
