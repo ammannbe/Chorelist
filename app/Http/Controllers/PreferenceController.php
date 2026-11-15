@@ -35,7 +35,8 @@ class PreferenceController extends Controller
             'task_changed' => [],
             'list_shared' => ['mail'],
             'weekly_summary' => [],
-            // News of the AccountManager (ANNOUNCEMENTS_DRIVER=account-manager): opt-in, see App\Announcements\AnnouncementDelivery.
+            // News of the AccountManager (ANNOUNCEMENTS_DRIVER=account-manager): push only (opt-in); email is the own
+            // setting users.announcement_emails, see App\Announcements\AnnouncementDelivery.
             'announcement' => [],
         ],
     ];
@@ -62,14 +63,9 @@ class PreferenceController extends Controller
             unset($validated['timezone']);
         }
         if (isset($validated['notifications'])) {
-            // Email of announcements: turning it off also stops the maintenance notices (sent by default).
+            // Announcements by email have their own setting (PUT /announcements/emails): only push here.
             if (isset($validated['notifications'][AnnouncementDelivery::KIND])) {
-                $mail = in_array('mail', $validated['notifications'][AnnouncementDelivery::KIND], true);
-                if ($mail) {
-                    $validated[AnnouncementDelivery::OPT_OUT] = false;
-                } elseif (in_array('mail', $user->channelsFor(AnnouncementDelivery::KIND), true)) {
-                    $validated[AnnouncementDelivery::OPT_OUT] = true;
-                }
+                $validated['notifications'][AnnouncementDelivery::KIND] = array_values(array_diff($validated['notifications'][AnnouncementDelivery::KIND], ['mail']));
             }
             $validated['notifications'] = [...($user->preferences['notifications'] ?? []), ...array_map('array_values', array_map('array_unique', $validated['notifications']))];
         }

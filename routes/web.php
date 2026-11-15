@@ -1,5 +1,6 @@
 <?php
 
+use App\Announcements\AnnouncementDelivery;
 use App\Announcements\Announcements;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AnnouncementController;
@@ -62,8 +63,9 @@ Route::middleware('auth')->group(function () {
         'households' => $request->user()->households()->orderBy('name')->get()
             ->map(fn (Household $household) => ['id' => $household->uuid, 'name' => $household->name, 'role' => $household->pivot->role])->all(),
         'household_invitations' => $request->user()->householdInvitations()->count(),
-        // Announcements of the AccountManager (bell, banner, notification kind "announcement").
-        'announcements' => Announcements::enabled(),
+        // Announcements of the AccountManager (bell, banner, push via the notification kind "announcement", email
+        // setting), null without the driver.
+        'announcements' => Announcements::enabled() ? ['emails' => $request->user()->announcement_emails ?? AnnouncementDelivery::EMAILS_MAINTENANCE] : null,
     ])->name('me');
     Route::put('preferences', [PreferenceController::class, 'update'])->name('preferences.update');
 
@@ -79,6 +81,7 @@ Route::middleware('auth')->group(function () {
     // Announcements (bell, banner): offline the app shows the last answer kept on the device.
     Route::get('announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
     Route::post('announcements/reads', [AnnouncementController::class, 'update'])->middleware('throttle:60,1')->name('announcements.reads');
+    Route::put('announcements/emails', [AnnouncementController::class, 'updateEmails'])->middleware('throttle:30,1')->name('announcements.emails');
 
     // Invitation links work before the email address is verified (the link proves the invitation).
     Route::get('invite/{token}', [InviteController::class, 'show'])->name('invites.show');

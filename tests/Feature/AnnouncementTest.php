@@ -205,7 +205,7 @@ class AnnouncementTest extends TestCase
         $this->assertArrayNotHasKey('since', $this->requestsTo('GET', '#^announcements$#')[0]->data());
     }
 
-    public function test_later_syncs_ask_since_the_last_server_time_and_apply_deleted(): void
+    public function test_later_syncs_ask_since_the_last_server_time_and_hide_deleted(): void
     {
         Announcement::query()->create($this->local(self::UUID));
         Announcement::query()->create($this->local('019a8c1e-0000-7000-8000-000000000002'));
@@ -215,13 +215,15 @@ class AnnouncementTest extends TestCase
         $this->artisan('account-manager:sync-announcements')->assertSuccessful();
 
         $this->assertSame('2026-11-14T09:45:00Z', $this->requestsTo('GET', '#^announcements$#')[0]['since']);
-        $this->assertSame([self::UUID], Announcement::query()->pluck('account_manager_uuid')->all());
+        // Hidden, not deleted.
+        $this->assertSame([self::UUID], Announcement::query()->live()->pluck('account_manager_uuid')->all());
+        $this->assertSame(2, Announcement::query()->count());
         // English missing: German is used.
-        $this->assertSame('Geändert', Announcement::query()->sole()->text('title', 'en'));
+        $this->assertSame('Geändert', Announcement::query()->live()->sole()->text('title', 'en'));
         $this->assertSame('2026-11-14T10:00:00Z', Cache::get(AnnouncementSync::CURSOR));
     }
 
-    public function test_the_full_sync_deletes_local_copies_missing_in_the_answer(): void
+    public function test_the_full_sync_hides_local_copies_missing_in_the_answer(): void
     {
         Announcement::query()->create($this->local('019a8c1e-0000-7000-8000-000000000002'));
         Cache::forever(AnnouncementSync::CURSOR, '2026-11-14T09:45:00Z');
@@ -230,7 +232,32 @@ class AnnouncementTest extends TestCase
         $this->artisan('account-manager:sync-announcements --full')->assertSuccessful();
 
         $this->assertArrayNotHasKey('since', $this->requestsTo('GET', '#^announcements$#')[0]->data());
-        $this->assertSame([self::UUID], Announcement::query()->pluck('account_manager_uuid')->all());
+        $this->assertSame([self::UUID], Announcement::query()->live()->pluck('account_manager_uuid')->all());
+        $this->assertNotNull(Announcement::query()->where('account_manager_uuid', '019a8c1e-0000-7000-8000-000000000002')->value('withdrawn_at'));
+    }
+
+    public function test_a_withdrawn_announcement_coming_back_is_shown_again_but_not_sent_again(): void
+    {
+        Mail::fake();
+        $user = $this->user(['announcement_emails' => 'all'], push: true, channels: ['push']);
+        $this->serve([$this->announcement(['channels' => ['in_app', 'push', 'email']])]);
+        app(AnnouncementSync::class)->run();
+        $this->assertCount(1, $this->pushes);
+        Mail::assertSent(AnnouncementMail::class, 1);
+
+        $this->serve([], [self::UUID], '2026-11-14T10:05:00Z');
+        app(AnnouncementSync::class)->run();
+        $this->actingAs($user)->getJson('/announcements')->assertJsonCount(0, 'announcements');
+        $this->assertSame(1, Announcement::query()->count(), 'hidden, not deleted');
+
+        // Published again (same updated_at as before, e.g. back from the draft state without changes).
+        $this->serve([$this->announcement(['channels' => ['in_app', 'push', 'email']])], [], '2026-11-14T10:10:00Z');
+        app(AnnouncementSync::class)->run();
+
+        $this->actingAs($user)->getJson('/announcements')->assertJsonCount(1, 'announcements');
+        $this->assertNull(Announcement::query()->sole()->withdrawn_at);
+        $this->assertCount(1, $this->pushes);
+        Mail::assertSent(AnnouncementMail::class, 1);
     }
 
     public function test_an_unchanged_announcement_is_not_written_again_and_invalid_ones_are_left_out(): void
@@ -376,7 +403,7 @@ class AnnouncementTest extends TestCase
         Announcement::query()->create($this->local(self::UUID));
 
         $this->actingAs($this->user())->getJson('/announcements')->assertOk()->assertJson(['enabled' => false, 'announcements' => []]);
-        $this->actingAs($this->user())->getJson('/me')->assertJsonPath('announcements', false);
+        $this->actingAs($this->user())->getJson('/me')->assertJsonPath('announcements', null);
     }
 
     // ------------------------------------------------------------ push and email
@@ -404,14 +431,14 @@ class AnnouncementTest extends TestCase
         $this->assertNotEmpty($reports[0]['batch']);
     }
 
-    public function test_email_is_opt_in_except_maintenance_for_verified_addresses(): void
+    public function test_email_follows_the_setting_for_verified_addresses(): void
     {
         Mail::fake();
-        $optedIn = $this->user(channels: ['mail']);
+        $optedIn = $this->user(['announcement_emails' => 'all']);
         $default = $this->user();
-        $this->user(['email_verified_at' => null], channels: ['mail']);
-        $optedOut = $this->user();
-        $optedOut->forceFill(['preferences' => [AnnouncementDelivery::OPT_OUT => true]])->save();
+        $this->assertSame('maintenance', $default->fresh()->announcement_emails);
+        $this->user(['email_verified_at' => null, 'announcement_emails' => 'all']);
+        $optedOut = $this->user(['announcement_emails' => 'none']);
 
         $this->serve([
             $this->announcement(['channels' => ['email']]),
@@ -423,6 +450,8 @@ class AnnouncementTest extends TestCase
         Mail::assertSent(AnnouncementMail::class, 3);
         Mail::assertSent(AnnouncementMail::class, fn (AnnouncementMail $mail) => $mail->announcement->is($feature) && $mail->hasTo($optedIn->email));
         Mail::assertSent(AnnouncementMail::class, fn (AnnouncementMail $mail) => $mail->announcement->type === 'maintenance' && $mail->hasTo($default->email));
+        Mail::assertSent(AnnouncementMail::class, fn (AnnouncementMail $mail) => $mail->announcement->type === 'maintenance' && $mail->hasTo($optedIn->email));
+        Mail::assertNotSent(AnnouncementMail::class, fn (AnnouncementMail $mail) => $mail->announcement->is($feature) && $mail->hasTo($default->email));
         Mail::assertNotSent(AnnouncementMail::class, fn (AnnouncementMail $mail) => $mail->hasTo($optedOut->email));
 
         $reports = collect($this->requestsTo('POST', '#/deliveries$#'))->map(fn (HttpRequest $request) => [$request['channel'], $request['sent']])->sortBy(1)->values()->all();
@@ -432,7 +461,7 @@ class AnnouncementTest extends TestCase
     public function test_each_announcement_is_sent_per_channel_only_once(): void
     {
         Mail::fake();
-        $user = $this->user(push: true, channels: ['push', 'mail']);
+        $user = $this->user(['announcement_emails' => 'all'], push: true, channels: ['push']);
         $this->serve([$this->announcement(['channels' => ['push', 'email']])]);
 
         app(AnnouncementSync::class)->run();
@@ -453,7 +482,7 @@ class AnnouncementTest extends TestCase
     public function test_old_announcements_are_not_sent_when_the_driver_is_switched_on(): void
     {
         Mail::fake();
-        $this->user(push: true, channels: ['push', 'mail']);
+        $this->user(['announcement_emails' => 'all'], push: true, channels: ['push']);
         $this->serve([$this->announcement(['channels' => ['push', 'email'], 'publish_at' => '2026-10-01T09:00:00Z', 'updated_at' => '2026-10-01T09:00:00Z'])]);
 
         app(AnnouncementSync::class)->run();
@@ -461,6 +490,22 @@ class AnnouncementTest extends TestCase
         $this->assertSame([], $this->pushes);
         Mail::assertNothingSent();
         $this->assertNotNull(Announcement::query()->sole()->push_sent_at);
+    }
+
+    public function test_only_announcements_of_the_last_seven_days_are_sent(): void
+    {
+        Mail::fake();
+        $this->assertSame(7, config('announcements.send_max_age_days'));
+        $user = $this->user(['created_at' => '2025-01-01 00:00', 'announcement_emails' => 'all']);
+        $this->serve([
+            $this->announcement(['channels' => ['email'], 'publish_at' => '2026-11-08T09:00:00Z', 'updated_at' => '2026-11-08T09:00:00Z']),
+            $this->announcement(['uuid' => '019a8c1e-0000-7000-8000-000000000002', 'channels' => ['email'], 'publish_at' => '2026-11-07T09:00:00Z', 'updated_at' => '2026-11-07T09:00:00Z']),
+        ]);
+
+        app(AnnouncementSync::class)->run();
+
+        Mail::assertSent(AnnouncementMail::class, 1);
+        Mail::assertSent(AnnouncementMail::class, fn (AnnouncementMail $mail) => $mail->hasTo($user->email) && $mail->announcement->account_manager_uuid === self::UUID);
     }
 
     public function test_expired_announcements_are_not_sent_anymore(): void
@@ -476,7 +521,7 @@ class AnnouncementTest extends TestCase
 
     public function test_the_mail_has_an_unsubscribe_link_and_header(): void
     {
-        $user = $this->user(channels: ['mail']);
+        $user = $this->user(['announcement_emails' => 'all']);
         $announcement = Announcement::query()->create($this->local(self::UUID, ['type' => 'maintenance']));
         $mail = new AnnouncementMail($announcement, $user);
 
@@ -491,44 +536,62 @@ class AnnouncementTest extends TestCase
 
     public function test_unsubscribing_stops_all_announcement_mails(): void
     {
-        $user = $this->user(channels: ['push', 'mail']);
+        $user = $this->user(['announcement_emails' => 'all'], channels: ['push']);
         $url = AnnouncementMail::unsubscribeUrl($user);
 
         // Opening the link changes nothing (mail scanners), confirming does.
         $this->get($url)->assertOk()->assertSee($user->email);
-        $this->assertSame(['push', 'mail'], $user->fresh()->channelsFor('announcement'));
+        $this->assertSame('all', $user->fresh()->announcement_emails);
         $this->post($url)->assertOk();
 
         $user->refresh();
-        $this->assertSame(['push'], $user->channelsFor('announcement'));
+        $this->assertSame('none', $user->announcement_emails);
+        $this->assertSame(['push'], $user->channelsFor('announcement'), 'push stays as set');
         $maintenance = new Announcement(['type' => 'maintenance', 'publish_at' => now()->subHour(), 'channels' => ['email']]);
         $this->assertFalse(AnnouncementDelivery::wantsEmail($user, $maintenance));
     }
 
     public function test_the_one_click_unsubscribe_and_a_forged_link(): void
     {
-        $user = $this->user(channels: ['mail']);
+        $user = $this->user(['announcement_emails' => 'all']);
 
         $this->post(AnnouncementMail::unsubscribeUrl($user), ['List-Unsubscribe' => 'One-Click'])->assertNoContent();
-        $this->assertSame([], $user->fresh()->channelsFor('announcement'));
+        $this->assertSame('none', $user->fresh()->announcement_emails);
 
-        $other = $this->user(channels: ['mail']);
+        $other = $this->user(['announcement_emails' => 'all']);
         $this->post(str_replace('/'.$user->id.'?', '/'.$other->id.'?', AnnouncementMail::unsubscribeUrl($user)))->assertForbidden();
-        $this->assertSame(['mail'], $other->fresh()->channelsFor('announcement'));
+        $this->assertSame('all', $other->fresh()->announcement_emails);
     }
 
-    public function test_turning_email_off_in_the_settings_also_stops_maintenance_mails(): void
+    public function test_the_email_setting_in_the_app(): void
     {
         $user = $this->user();
         $maintenance = new Announcement(['type' => 'maintenance', 'publish_at' => now()->subHour(), 'channels' => ['email']]);
+        $feature = new Announcement(['type' => 'feature', 'publish_at' => now()->subHour(), 'channels' => ['email']]);
+        $this->actingAs($user)->getJson('/me')->assertJsonPath('announcements', ['emails' => 'maintenance']);
         $this->assertTrue(AnnouncementDelivery::wantsEmail($user, $maintenance));
+        $this->assertFalse(AnnouncementDelivery::wantsEmail($user, $feature));
 
-        $this->actingAs($user)->putJson('/preferences', ['notifications' => ['announcement' => ['mail']]])->assertNoContent();
-        $this->actingAs($user)->putJson('/preferences', ['notifications' => ['announcement' => []]])->assertNoContent();
+        $this->actingAs($user)->putJson('/announcements/emails', ['announcement_emails' => 'all'])->assertNoContent();
+        $this->assertTrue(AnnouncementDelivery::wantsEmail($user->fresh(), $feature));
+
+        $this->actingAs($user)->putJson('/announcements/emails', ['announcement_emails' => 'none'])->assertNoContent();
         $this->assertFalse(AnnouncementDelivery::wantsEmail($user->fresh(), $maintenance));
 
-        $this->actingAs($user)->putJson('/preferences', ['notifications' => ['announcement' => ['mail']]])->assertNoContent();
-        $this->assertTrue(AnnouncementDelivery::wantsEmail($user->fresh(), $maintenance));
+        $this->actingAs($user)->putJson('/announcements/emails', ['announcement_emails' => 'sometimes'])->assertUnprocessable();
+
+        // The notification kind only takes push now.
+        $this->actingAs($user)->putJson('/preferences', ['notifications' => ['announcement' => ['push', 'mail']]])->assertNoContent();
+        $this->assertSame(['push'], $user->fresh()->channelsFor('announcement'));
+        $this->assertSame('none', $user->fresh()->announcement_emails);
+    }
+
+    public function test_the_local_driver_counts_as_none(): void
+    {
+        config(['announcements.driver' => 'local']);
+
+        $this->actingAs($this->user())->getJson('/me')->assertJsonPath('announcements', null);
+        $this->actingAs($this->user())->getJson('/announcements')->assertJson(['enabled' => false]);
     }
 
     /**

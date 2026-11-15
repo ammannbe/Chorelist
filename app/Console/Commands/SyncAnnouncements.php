@@ -13,7 +13,7 @@ use Illuminate\Console\Command;
  */
 class SyncAnnouncements extends Command
 {
-    protected $signature = 'account-manager:sync-announcements {--full : Fetch all announcements (no since), delete local copies that are gone}';
+    protected $signature = 'account-manager:sync-announcements {--full : Fetch all announcements (no since), hide local copies that are gone}';
 
     protected $description = 'Mirror the announcements of the AccountManager (ANNOUNCEMENTS_DRIVER=account-manager)';
 
@@ -34,7 +34,7 @@ class SyncAnnouncements extends Command
             return self::FAILURE;
         }
 
-        $this->components->info(sprintf('%s sync: %d saved, %d unchanged, %d deleted.', $result['full'] ? 'Full' : 'Incremental', $result['saved'], $result['unchanged'], $result['deleted']));
+        $this->components->info(sprintf('%s sync: %d saved, %d unchanged, %d withdrawn.', $result['full'] ? 'Full' : 'Incremental', $result['saved'], $result['unchanged'], $result['withdrawn']));
 
         return self::SUCCESS;
     }

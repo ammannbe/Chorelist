@@ -13,8 +13,9 @@ use Illuminate\Support\Facades\Log;
 /**
  * Mirrors the announcements of the AccountManager (ANNOUNCEMENTS-API.md 3.2): with since = server_time of the last
  * successful answer (cache), or in full (first run, daily, cache cleared): then local copies missing in the answer
- * are deleted. Upserts by uuid (unchanged updated_at: nothing written), deletes the UUIDs in deleted. Afterwards
- * push and email of newly published announcements are queued (AnnouncementDelivery).
+ * are withdrawn. Upserts by uuid (unchanged updated_at: nothing written), withdraws the UUIDs in deleted: withdrawn
+ * copies are hidden (withdrawn_at), never deleted, so one that comes back is shown again but not sent twice.
+ * Afterwards push and email of newly published announcements are queued (AnnouncementDelivery).
  */
 class AnnouncementSync
 {
@@ -25,7 +26,7 @@ class AnnouncementSync
     public function __construct(private AccountManagerClient $client) {}
 
     /**
-     * @return array{full: bool, saved: int, deleted: int, unchanged: int}
+     * @return array{full: bool, saved: int, withdrawn: int, unchanged: int}
      *
      * @throws AccountManagerUnavailable
      */
@@ -36,7 +37,7 @@ class AnnouncementSync
     }
 
     /**
-     * @return array{full: bool, saved: int, deleted: int, unchanged: int}
+     * @return array{full: bool, saved: int, withdrawn: int, unchanged: int}
      */
     private function sync(bool $full): array
     {
@@ -49,7 +50,7 @@ class AnnouncementSync
             Log::warning('Announcements: the AccountManager sent invalid announcements, left out.', ['uuids' => $invalid]);
         }
 
-        $result = ['full' => $full, 'saved' => 0, 'deleted' => 0, 'unchanged' => 0];
+        $result = ['full' => $full, 'saved' => 0, 'withdrawn' => 0, 'unchanged' => 0];
 
         DB::transaction(function () use ($answer, $full, &$result): void {
             $existing = Announcement::query()->whereIn('account_manager_uuid', array_column($answer['data'], 'uuid'))->get()->keyBy('account_manager_uuid');
@@ -59,7 +60,7 @@ class AnnouncementSync
                 $updatedAt = $data['updated_at'] !== null ? Carbon::parse($data['updated_at']) : null;
 
                 // Because of ">=" an announcement may come twice: idempotent by uuid and updated_at.
-                if ($local !== null && $updatedAt !== null && $local->remote_updated_at?->equalTo($updatedAt)) {
+                if ($local !== null && $local->withdrawn_at === null && $updatedAt !== null && $local->remote_updated_at?->equalTo($updatedAt)) {
                     $result['unchanged']++;
 
                     continue;
@@ -76,15 +77,17 @@ class AnnouncementSync
                     'publish_at' => Carbon::parse($data['publish_at']),
                     'expires_at' => $data['expires_at'] !== null ? Carbon::parse($data['expires_at']) : null,
                     'remote_updated_at' => $updatedAt,
+                    // Coming back (published again, service selected again …): visible again, push_sent_at/email_sent_at stay.
+                    'withdrawn_at' => null,
                 ])->save();
                 $result['saved']++;
             }
 
-            $deleted = $full
+            $withdrawn = $full
                 // The full list is complete: everything else is gone for this service.
                 ? Announcement::query()->whereNotIn('account_manager_uuid', array_column($answer['data'], 'uuid'))
                 : Announcement::query()->whereIn('account_manager_uuid', $answer['deleted']);
-            $result['deleted'] = $deleted->delete();
+            $result['withdrawn'] = $withdrawn->whereNull('withdrawn_at')->update(['withdrawn_at' => now()]);
         });
 
         // Next since: always the server_time of the last successful answer (not the own clock).

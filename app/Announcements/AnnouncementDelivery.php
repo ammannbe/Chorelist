@@ -12,15 +12,23 @@ use Illuminate\Support\Facades\Log;
  * push_sent_at/email_sent_at (an atomic update, safe against overlapping runs), then queued in batches
  * (SendAnnouncement → SendAnnouncementBatch) and once per user (announcement_deliveries). Nothing after expires_at.
  *
- * Opt-in: the notification kind "announcement" in the settings (users.preferences.notifications.announcement,
- * default none). Email for maintenance goes to every verified address unless the user unsubscribed or turned email
- * off (preferences.announcement_mail_opt_out).
+ * Push: the push channel of the notification kind "announcement" (users.preferences.notifications.announcement,
+ * default off) and a device. Email (same setting as Shoppinglist and RecipeManager): verified addresses with
+ * users.announcement_emails "all", maintenance notices also "maintenance" (the default); "none" = unsubscribed (the
+ * link in the mail). Only announcements published at most send_max_age_days ago are sent.
  */
 class AnnouncementDelivery
 {
     public const KIND = 'announcement';
 
-    public const OPT_OUT = 'announcement_mail_opt_out';
+    /** Email setting of the users (users.announcement_emails). */
+    public const EMAILS_ALL = 'all';
+
+    public const EMAILS_MAINTENANCE = 'maintenance';
+
+    public const EMAILS_NONE = 'none';
+
+    public const EMAIL_SETTINGS = [self::EMAILS_ALL, self::EMAILS_MAINTENANCE, self::EMAILS_NONE];
 
     /**
      * Channels of the API (3.3) and the claim column per channel.
@@ -42,7 +50,7 @@ class AnnouncementDelivery
                     continue;
                 }
 
-                if ($announcement->publish_at->lessThan(now()->subHours(max(1, (int) config('announcements.send_max_age_hours'))))) {
+                if ($announcement->publish_at->lessThan(now()->subDays(max(1, (int) config('announcements.send_max_age_days'))))) {
                     Log::info("Announcements: {$announcement->account_manager_uuid} is too old for {$channel}, not sent.");
 
                     continue;
@@ -80,11 +88,18 @@ class AnnouncementDelivery
             return false;
         }
 
-        if (in_array('mail', $user->channelsFor(self::KIND), true)) {
-            return true;
-        }
+        return in_array($user->announcement_emails ?? self::EMAILS_MAINTENANCE, self::emailSettingsFor($announcement), true);
+    }
 
-        return $announcement->type === Announcement::MAINTENANCE && ! ($user->preferences[self::OPT_OUT] ?? false);
+    /**
+     * Settings that get the announcement by email: maintenance notices with "all" and "maintenance", the rest only
+     * with "all".
+     *
+     * @return list<string>
+     */
+    public static function emailSettingsFor(Announcement $announcement): array
+    {
+        return $announcement->type === Announcement::MAINTENANCE ? [self::EMAILS_ALL, self::EMAILS_MAINTENANCE] : [self::EMAILS_ALL];
     }
 
     /**
@@ -92,11 +107,6 @@ class AnnouncementDelivery
      */
     public static function unsubscribe(User $user): void
     {
-        $preferences = $user->preferences ?? [];
-        $channels = $user->channelsFor(self::KIND);
-        $preferences['notifications'] = [...($preferences['notifications'] ?? []), self::KIND => array_values(array_diff($channels, ['mail']))];
-        $preferences[self::OPT_OUT] = true;
-
-        $user->forceFill(['preferences' => $preferences])->save();
+        $user->forceFill(['announcement_emails' => self::EMAILS_NONE])->save();
     }
 }

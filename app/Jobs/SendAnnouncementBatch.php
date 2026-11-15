@@ -38,7 +38,7 @@ class SendAnnouncementBatch implements ShouldQueue
     public function handle(AccountManagerClient $client): void
     {
         $announcement = Announcement::query()->find($this->announcementId);
-        // Deleted or expired meanwhile: nothing more is sent.
+        // Withdrawn or expired meanwhile: nothing more is sent.
         if ($announcement === null || ! $announcement->isLive()) {
             return;
         }

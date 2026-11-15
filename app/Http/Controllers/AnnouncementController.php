@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -74,6 +75,20 @@ class AnnouncementController extends Controller
                 $read->save();
             }
         }
+
+        return response()->noContent();
+    }
+
+    /**
+     * "News by email" in the settings: all, only maintenance notices (default) or none.
+     */
+    public function updateEmails(Request $request): Response
+    {
+        $validated = $request->validate(['announcement_emails' => ['required', Rule::in(AnnouncementDelivery::EMAIL_SETTINGS)]]);
+
+        /** @var User $user */
+        $user = $request->user();
+        $user->forceFill($validated)->save();
 
         return response()->noContent();
     }

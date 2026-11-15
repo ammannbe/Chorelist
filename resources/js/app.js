@@ -1303,11 +1303,20 @@ Alpine.data('chorelist', () => ({
             { kind: 'task_changed', label: this.$t('Changed tasks'), hint: this.$t('When another member adds, changes or deletes a task.') },
             { kind: 'list_shared', label: this.$t('Shared lists'), hint: this.$t('When someone shares a list with you.') },
             { kind: 'weekly_summary', label: this.$t('Weekly summary'), hint: this.$t('Mondays: what is due this week and last week’s points.') },
-            // ANNOUNCEMENTS_DRIVER=account-manager: opt-in for news by push and email (App\Announcements\AnnouncementDelivery).
+            // ANNOUNCEMENTS_DRIVER=account-manager: opt-in for news by push; email is the setting "News by email".
             ...(Alpine.store('sync').user?.announcements
-                ? [{ kind: 'announcement', label: this.$t('News'), hint: this.$t('New features and notices. Maintenance notices come by email even without a check mark, until you unsubscribe with the link in the email.') }]
+                ? [{ kind: 'announcement', channels: ['push'], label: this.$t('News'), hint: this.$t('New features, hints and maintenance notices') }]
                 : []),
         ];
+    },
+    /** "News by email": all, only maintenance notices (default) or none. */
+    async setAnnouncementEmails(value) {
+        await this.online(async () => {
+            await api.put('/announcements/emails', { announcement_emails: value });
+            const sync = Alpine.store('sync');
+            sync.user.announcements = { ...sync.user.announcements, emails: value };
+            localStorage.setItem(USER_KEY, JSON.stringify(sync.user));
+        });
     },
     /** Date of an announcement (ms) in the UI language, e.g. "14. November 2026". */
     formatNewsDate(ms) {

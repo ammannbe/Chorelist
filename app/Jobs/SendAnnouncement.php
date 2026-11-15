@@ -57,7 +57,8 @@ class SendAnnouncement implements ShouldQueue
     {
         return User::query()
             ->when($this->channel === 'push', fn (Builder $query) => $query->whereHas('pushSubscriptions'))
-            ->when($this->channel === 'email', fn (Builder $query) => $query->whereNotNull('email_verified_at'))
+            ->when($this->channel === 'email', fn (Builder $query) => $query->whereNotNull('email_verified_at')
+                ->whereIn('announcement_emails', AnnouncementDelivery::emailSettingsFor($announcement)))
             // New users do not get announcements published before their registration, except maintenance.
             ->when($announcement->type !== Announcement::MAINTENANCE, fn (Builder $query) => $query->where('created_at', '<=', $announcement->publish_at));
     }

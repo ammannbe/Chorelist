@@ -28,6 +28,15 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasPushSubscriptions, Notifiable, PasskeyAuthenticatable, ReportsToAccountManager;
 
+    /**
+     * announcement_emails: news by email (App\Announcements\AnnouncementDelivery::EMAIL_SETTINGS).
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'announcement_emails' => 'maintenance',
+    ];
+
     protected static function booted(): void
     {
         // A linked account logs in through the OIDC provider only; link and unlink through App\Auth\OidcAccount.

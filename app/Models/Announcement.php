@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonInterface $publish_at
  * @property CarbonInterface|null $expires_at
  * @property CarbonInterface|null $remote_updated_at
+ * @property CarbonInterface|null $withdrawn_at
  * @property CarbonInterface|null $push_sent_at
  * @property CarbonInterface|null $email_sent_at
  */
@@ -48,6 +49,7 @@ class Announcement extends Model
             'publish_at' => 'datetime',
             'expires_at' => 'datetime',
             'remote_updated_at' => 'datetime',
+            'withdrawn_at' => 'datetime',
             'push_sent_at' => 'datetime',
             'email_sent_at' => 'datetime',
         ];
@@ -62,14 +64,15 @@ class Announcement extends Model
     }
 
     /**
-     * Published and not expired.
+     * Published, not expired and not withdrawn.
      *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
     public function scopeLive(Builder $query): Builder
     {
-        return $query->where('publish_at', '<=', now())
+        return $query->whereNull('withdrawn_at')
+            ->where('publish_at', '<=', now())
             ->where(fn (Builder $query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()));
     }
 
@@ -88,7 +91,7 @@ class Announcement extends Model
 
     public function isLive(): bool
     {
-        return $this->publish_at->lessThanOrEqualTo(now()) && ($this->expires_at === null || $this->expires_at->greaterThan(now()));
+        return $this->withdrawn_at === null && $this->publish_at->lessThanOrEqualTo(now()) && ($this->expires_at === null || $this->expires_at->greaterThan(now()));
     }
 
     public function isVisibleTo(User $user): bool
