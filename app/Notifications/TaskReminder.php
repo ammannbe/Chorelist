@@ -3,13 +3,16 @@
 namespace App\Notifications;
 
 use App\Models\Task;
+use App\Models\User;
+use App\Support\PushActions;
+use App\Support\Schedule;
 use Illuminate\Support\Carbon;
 
 /**
  * Reminder before the due date, on the due date, when overdue, or for an on demand task that was
  * not done for a while.
  *
- * @phpstan-type State array{start: ?string, due: ?string, status: string, last_done: ?string}
+ * @phpstan-type State array{occurrence?: ?string, start: ?string, due: ?string, status: string, last_done: ?string}
  */
 class TaskReminder extends ChoreNotification
 {
@@ -62,6 +65,22 @@ class TaskReminder extends ChoreNotification
     protected function tag(): string
     {
         return "task-{$this->task->id}";
+    }
+
+    /**
+     * "Done" for every reminder, "Tomorrow" for an occurrence that is due or overdue (postponing one that has
+     * not started yet would not move anything).
+     */
+    protected function pushActions(User $notifiable): array
+    {
+        $occurrence = $this->state['occurrence'] ?? null;
+        $actions = [PushActions::DONE => [__('Done'), PushActions::url(PushActions::DONE, $notifiable, $this->task, $occurrence)]];
+
+        if ($occurrence !== null && $occurrence <= Schedule::today($notifiable->timezone)) {
+            $actions[PushActions::POSTPONE] = [__('Tomorrow'), PushActions::url(PushActions::POSTPONE, $notifiable, $this->task, $occurrence)];
+        }
+
+        return $actions;
     }
 
     private function date(?string $date): string

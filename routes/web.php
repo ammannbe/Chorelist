@@ -14,9 +14,11 @@ use App\Http\Controllers\ListHouseholdController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\PreferenceController;
+use App\Http\Controllers\PushActionController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\SyncController;
 use App\Models\Household;
+use App\Support\PushActions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -40,6 +42,12 @@ Route::middleware(['signed', 'throttle:20,1'])->group(function () {
     Route::get('announcements/unsubscribe/{user}', [AnnouncementController::class, 'unsubscribeForm'])->name('announcements.unsubscribe');
     Route::post('announcements/unsubscribe/{user}', [AnnouncementController::class, 'unsubscribe'])->name('announcements.unsubscribe.store');
 });
+
+// Buttons of the reminder notifications (public/push-sw.js): signed URL instead of session and CSRF (bootstrap/app.php).
+Route::post('push-actions/{action}/{user}/{task}', [PushActionController::class, 'store'])
+    ->whereIn('action', PushActions::ACTIONS)
+    ->middleware(['signed', 'throttle:30,1'])
+    ->name('push-actions.store');
 
 Route::middleware('auth')->group(function () {
     Route::get('me', fn (Request $request) => [

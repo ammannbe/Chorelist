@@ -56,13 +56,31 @@ abstract class ChoreNotification extends Notification implements ShouldQueue
 
     public function toWebPush(User $notifiable, Notification $notification): WebPushMessage
     {
-        return (new WebPushMessage)
+        $message = (new WebPushMessage)
             ->title($this->title())
             ->body($this->body())
             ->icon('/web-app-manifest-192x192.png')
             ->badge('/favicon-96x96.png')
-            ->tag($this->tag())
-            ->data(['url' => $this->path()]);
+            ->tag($this->tag());
+
+        // Buttons (not shown on iOS and Firefox, where the tap on the notification still opens the app).
+        $urls = [];
+        foreach ($this->pushActions($notifiable) as $action => [$label, $url]) {
+            $message->action($label, $action);
+            $urls[$action] = $url;
+        }
+
+        return $message->data(['url' => $this->path(), 'actions' => $urls]);
+    }
+
+    /**
+     * Buttons of the push notification: action => [label, signed URL the service worker posts to].
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    protected function pushActions(User $notifiable): array
+    {
+        return [];
     }
 
     /** Title with the emoji of the task (or its list) in front. */
