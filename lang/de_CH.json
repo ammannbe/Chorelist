@@ -859,5 +859,13 @@
     "New feature": "Neue Funktion",
     "Notice": "Hinweis",
     "News by push": "Neuigkeiten per Push",
-    "Get news as push notification.": "Erhalte Neuigkeiten als Push-Benachrichtigung."
+    "Get news as push notification.": "Erhalte Neuigkeiten als Push-Benachrichtigung.",
+    "Tasks": "Aufgaben",
+    "All lists": "Alle Listen",
+    "Manage lists": "Listen verwalten",
+    "New list …": "Neue Liste …",
+    "Show all lists": "Alle Listen anzeigen",
+    "More": "Mehr",
+    "Actions for :name": "Aktionen für :name",
+    "Last 90 days: :done done, :missed missed": "Letzte 90 Tage: :done erledigt, :missed verpasst"
 }

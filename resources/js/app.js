@@ -11,6 +11,7 @@ import { compareBy, nextPosition, normalizeName, uuid7 } from './helpers.js';
 import { APP_NAME, hasPendingLocale, htmlLang, initialLocale, LOCALES, storeLocale, translate } from './i18n.js';
 import { createInstallStore } from './install.js';
 import { closeLayersOnBack } from './layers.js';
+import { ALL, isTabHash, overviewBack, redirectedHash, routeOf, tabHash, tabOf, tabStep, TABS } from './navigation.js';
 import { applyTheme, createPrefsStore } from './prefs.js';
 import { currentSubscription, pushPermission, pushSupported, subscribePush, unsubscribePush } from './push.js';
 import { registerServiceWorker } from './pwa.js';
@@ -23,12 +24,15 @@ import { isTextEntry, keyboardOpen } from './tab-bar.js';
 import { TEMPLATES, templateTask } from './templates.js';
 import { createUndoStore } from './undo.js';
 import { serverReachable, updateNoticeVisible } from './update-notice.js';
+import { viewSwitcher } from './view-switcher.js';
 
 const RESYNC_INTERVAL = 30_000;
 const OWNER_KEY = 'chorelist.owner';
 const USER_KEY = 'chorelist.user';
 // Category filter per list (device only): { listId: category }.
 const CATEGORY_FILTER_KEY = 'chorelist.category-filter';
+// List a new task from «Alle Aufgaben» goes to: the one the last task was added to (device only).
+const NEW_TASK_LIST_KEY = 'chorelist.new-task-list';
 // Days back the history shows missed occurrences.
 const MISSED_DAYS = 60;
 // Emojis offered for lists and tasks (any other can be typed).
@@ -130,6 +134,7 @@ async function setLocale(locale) {
 }
 
 Alpine.data('swipeRow', swipeRow);
+Alpine.data('viewSwitcher', viewSwitcher);
 Alpine.data('accountSettings', () => accountSettings({ ownerKey: OWNER_KEY }));
 Alpine.data('oidcNudge', () => oidcNudge());
 
@@ -244,17 +249,20 @@ Alpine.data('chorelist', () => ({
         const layers = closeLayersOnBack({ menuOpen: () => this.menu !== null, closeMenu: () => { this.menu = null; } });
         this.$watch('menu', (menu) => (menu ? layers.opened() : layers.closed()));
         const parse = (event) => {
+            // Outdated or unknown hashes (e.g. #/list without an id) are replaced (navigation.js).
+            const redirect = location.pathname === '/' ? redirectedHash(location.hash) : null;
+            if (redirect) history.replaceState(history.state, '', redirect);
             this.trackNavigation(Boolean(event));
-            const [, view, id = null] = location.hash.split('/');
+            const { view, id } = routeOf(location.hash);
             if (view === 'settings' && event) {
                 const from = new URL(event.oldURL).hash;
                 if (!/^#\/(notifications|absences|install)/.test(from)) this.settingsBack = from || '#/';
             }
             // Any other path means the service worker served the app shell offline.
-            this.route = location.pathname === '/' ? { view: view || 'home', id } : { view: 'offline', id: null };
+            this.route = location.pathname === '/' ? { view, id } : { view: 'offline', id: null };
             this.menu = null;
             this.form = null;
-            if (this.route.view === 'new') this.form = emptyForm(id ?? this.lists[0]?.id ?? null, this.today);
+            if (this.route.view === 'new') this.form = emptyForm(id ?? this.newTaskList(), this.today);
             if (this.route.view === 'edit') this.openForm(id);
             if (this.route.view === 'stats') this.statsPeriod = this.listById(id)?.ranking_period ?? 'all';
             if (this.route.view === 'history') this.historyFilter = { member: '', task: '', missed: true };
@@ -295,8 +303,9 @@ Alpine.data('chorelist', () => ({
     listById(id) {
         return this.lists.find((list) => list.id === id) ?? null;
     },
+    /** The list shown in a tab (chosen in the switcher), null for all lists and on the other pages. */
     get list() {
-        return ['list', 'history', 'stats'].includes(this.route.view) ? this.listById(this.route.id) : null;
+        return tabOf(this.route.view) && this.route.id ? this.listById(this.route.id) : null;
     },
     taskById(id) {
         return Alpine.store('data').tasks.find((task) => task.id === id && !Alpine.store('undo').hidden(task.id)) ?? null;
@@ -459,17 +468,21 @@ Alpine.data('chorelist', () => ({
 
     // ---- context menu (hover "…" on desktop) and swipe actions share these definitions
 
-    listActions(list) {
+    /** Actions of a list: rows of «Listen verwalten» (swipe, «…») and, with `switcher`, the «…» next to the list switcher. */
+    listActions(list, { switcher = false } = {}) {
         return [
             { label: this.$t('Edit'), icon: 'edit', run: () => this.openListDialog(list) },
             // Owners share, members see who else is on the list (both need a login).
             ...(this.loggedIn ? [list.is_owner === false
                 ? { label: this.$t('Members'), icon: 'share', run: () => this.openListDialog(list, 'share') }
                 : { label: this.$t('Share'), icon: 'share', online: true, run: () => this.openListDialog(list, 'share') }] : []),
-            // Menu only: the swipe row keeps the frequent actions.
-            { label: this.$t('History'), menuOnly: true, run: () => { location.hash = `#/history/${list.id}`; } },
-            { label: this.$t('Statistics'), menuOnly: true, run: () => { location.hash = `#/stats/${list.id}`; } },
+            // Menu only: the swipe row keeps the frequent actions. History and statistics are tabs next to the switcher.
+            ...(switcher ? [] : [
+                { label: this.$t('History'), menuOnly: true, run: () => this.openOverview(tabHash('history', list.id)) },
+                { label: this.$t('Statistics'), menuOnly: true, run: () => this.openOverview(tabHash('stats', list.id)) },
+            ]),
             { label: this.$t('Import collection dates'), menuOnly: true, run: () => this.openWasteDialog(list.id) },
+            ...(switcher ? [{ label: this.$t('Import from a template'), menuOnly: true, run: () => this.openTemplateDialog(list.id) }] : []),
             ...(list.is_owner === false
                 // Members through a household leave the household instead.
                 ? (this.householdOf(list) ? [] : [{ label: this.$t('Leave list'), icon: 'leave', danger: true, online: true, run: () => this.leaveList(list.id) }])
@@ -490,9 +503,115 @@ Alpine.data('chorelist', () => ({
         ];
     },
 
-    /** Overview pages with the floating tab bar (Upcoming, Lists). */
+    /** Views of a tab (navigation.js): the floating tab bar and the list switcher on top. */
     get showTabs() {
-        return ['home', 'lists'].includes(this.route.view);
+        return tabOf(this.route.view) !== null;
+    },
+
+    // ---- tabs and the list switcher (navigation.js)
+
+    tabs: TABS,
+    get tab() {
+        return tabOf(this.route.view);
+    },
+    /** List chosen in the switcher of the shown tab: a list id or ALL. */
+    get viewId() {
+        return this.showTabs && this.route.id ? this.route.id : ALL;
+    },
+    /** Options of the switcher: «Alle Aufgaben» («Alle Listen» in the other tabs), then every list with its due count. */
+    get listViewOptions() {
+        return [
+            { value: ALL, label: this.tab === 'tasks' ? this.$t('All tasks') : this.$t('All lists') },
+            ...this.lists.map((list) => {
+                const due = this.dueCount(list.id);
+
+                return { value: list.id, label: `${list.icon ? `${list.icon} ` : ''}${list.name}${due ? ` (${due})` : ''}` };
+            }),
+        ];
+    },
+    /** Trailing options of the switcher. */
+    get switcherActions() {
+        return [{ id: 'new', label: this.$t('New list …'), run: () => this.manageLists(true) }];
+    },
+    /** The «…» next to the switcher: the shown list's actions, for all lists managing them and the templates. */
+    get switcherMenu() {
+        if (this.list) return this.listActions(this.list, { switcher: true });
+
+        return [
+            { label: this.$t('Manage lists'), run: () => this.manageLists() },
+            { label: this.$t('Import from a template'), run: () => this.openTemplateDialog() },
+        ];
+    },
+    /** Link of a tab in the bar: the chosen list goes along. */
+    tabLink(tab) {
+        return tabHash(tab, this.showTabs ? this.route.id : null);
+    },
+    /** Tasks of the shown scope: the chosen list or all lists. */
+    get scopeTasks() {
+        const id = this.list?.id;
+
+        return id ? this.visibleTasks.filter((task) => task.task_list_id === id) : this.visibleTasks;
+    },
+    /** Members of the shown scope (history filter): the chosen list's or everybody of all lists, once each. */
+    get historyMembers() {
+        const members = new Map();
+        for (const list of this.list ? [this.list] : this.lists) {
+            for (const member of list.members ?? []) if (!members.has(member.email)) members.set(member.email, member);
+        }
+
+        return [...members.values()];
+    },
+    /** Switcher: shows another list (or ALL) in the same tab, replacing the history entry. */
+    chooseView(id) {
+        this.replaceHash(tabHash(this.tab ?? 'tasks', id));
+    },
+    /** «Listen verwalten» (#/lists, the former Lists tab), `create`: with the name field focused. */
+    manageLists(create = false) {
+        location.hash = '#/lists';
+        if (create) setTimeout(() => document.querySelector('[data-new-list]')?.focus(), 150);
+    },
+
+    /** Tap on a tab (navigation.js `tabStep`): the chosen list goes along. */
+    openTab(tab) {
+        const step = tabStep({ current: location.hash || '#/', previous: this.navStack.at(-2) ?? null, tab, id: this.route.id && this.showTabs ? this.route.id : null });
+        if (step.action === 'push') location.hash = step.hash;
+        else if (step.action === 'replace') this.replaceHash(step.hash);
+        else if (step.action === 'back') this.backTo(step.then);
+    },
+
+    /**
+     * Opens a tab view from another page («Listen verwalten», a template or a collection import): back to the tab entry
+     * below if there is one (then replaced), otherwise the current entry is replaced.
+     */
+    openOverview(hash) {
+        const previous = this.navStack.at(-2) ?? '';
+        if (isTabHash(previous)) {
+            // Tasks stay the root entry: another tab is pushed above it.
+            if (tabOf(routeOf(previous).view) === 'tasks' && tabOf(routeOf(hash).view) !== 'tasks') this.backTo(hash, { push: true });
+            else this.backTo(previous === hash ? null : hash);
+        } else if (this.showTabs) {
+            this.replaceHash(hash);
+        } else {
+            location.hash = hash;
+        }
+    },
+
+    /** Replaces the current history entry with `hash`. */
+    replaceHash(hash) {
+        if ((location.hash || '#/') === hash) return;
+        this.navReplacing = true;
+        location.replace(hash);
+    },
+
+    /** One step back in the history, then replaces that entry with `then` (or pushes it with `push`). */
+    backTo(then = null, { push = false } = {}) {
+        if (then) {
+            window.addEventListener('hashchange', () => {
+                if (push) location.hash = then;
+                else this.replaceHash(then);
+            }, { once: true });
+        }
+        history.back();
     },
 
     /** The floating tab bar at the bottom: on the overview pages, hidden while the on-screen keyboard is open. */
@@ -521,16 +640,6 @@ Alpine.data('chorelist', () => ({
         window.addEventListener('resize', update);
     },
 
-    /**
-     * Tabs are siblings below Upcoming (#/): Lists is pushed from there, Upcoming goes back to it (goBack), so the
-     * system back gesture does not switch between the tabs; the current tab does nothing.
-     */
-    openTab(target) {
-        if ((location.hash || '#/') === target) return;
-        if (target === '#/') this.goBack('#/');
-        else location.hash = target;
-    },
-
     /** Keeps navStack in step with the browser history (push, back, or replaced entry). */
     trackNavigation(changed) {
         const hash = location.hash || '#/';
@@ -557,14 +666,15 @@ Alpine.data('chorelist', () => ({
 
     get backLink() {
         const view = this.route.view;
+        const previous = this.navStack.at(-2) ?? null;
         if (['notifications', 'absences', 'install'].includes(view)) return '#/settings';
-        if (['history', 'stats'].includes(view)) return `#/list/${this.route.id}`;
-        if (view === 'task') return this.task ? `#/list/${this.task.task_list_id}` : '#/';
+        // A task and a new task go back to the tab view they were opened from («Alle Aufgaben», a list, the history …).
+        if (view === 'task') return overviewBack(previous, this.task ? tabHash('tasks', this.task.task_list_id) : '#/');
         if (view === 'edit') return `#/task/${this.route.id}`;
-        if (view === 'new') return this.route.id ? `#/list/${this.route.id}` : '#/';
+        if (view === 'new') return overviewBack(previous, tabHash('tasks', this.route.id));
         if (view === 'settings') return this.settingsBack;
 
-        return view === 'list' ? '#/lists' : '#/';
+        return '#/';
     },
 
     openMenu(target, actions) {
@@ -588,7 +698,7 @@ Alpine.data('chorelist', () => ({
         const name = this.newListName.trim();
         if (!name) return;
         this.newListName = '';
-        location.hash = `#/list/${await this.insertList(name)}`;
+        this.openOverview(tabHash('tasks', await this.insertList(name)));
     },
 
     async insertList(name, icon = null) {
@@ -662,7 +772,7 @@ Alpine.data('chorelist', () => ({
         const startsOn = dialog.starts_on || this.today;
         for (const task of tasks) await this.insertTask(templateTask(task, listId, startsOn, addDays, uuid7));
         this.$refs.templateDialog.close();
-        location.hash = `#/list/${listId}`;
+        this.openOverview(tabHash('tasks', listId));
         Alpine.store('notice').show(tasks.length === 1 ? this.$t('1 task added.') : this.$t(':count tasks added.', { count: tasks.length }));
     },
 
@@ -751,7 +861,7 @@ Alpine.data('chorelist', () => ({
             added++;
         }
         this.$refs.wasteDialog.close();
-        location.hash = `#/list/${dialog.listId}`;
+        this.openOverview(tabHash('tasks', dialog.listId));
         Alpine.store('notice').show([
             added ? (added === 1 ? this.$t('1 task added.') : this.$t(':count tasks added.', { count: added })) : null,
             updated ? (updated === 1 ? this.$t('1 task updated.') : this.$t(':count tasks updated.', { count: updated })) : null,
@@ -784,10 +894,22 @@ Alpine.data('chorelist', () => ({
         this.$refs.listDialog.close();
     },
 
+    /** The shown list is gone (deleted, left): its tab shows all lists. */
+    listGone(id) {
+        if (this.showTabs && this.route.id === id) this.chooseView(ALL);
+    },
+
+    /** List of a new task without a list in the hash: the last one used, else the first. */
+    newTaskList() {
+        const last = localStorage.getItem(NEW_TASK_LIST_KEY);
+
+        return (this.listById(last) ?? this.lists[0])?.id ?? null;
+    },
+
     deleteList(id = this.route.id) {
         if (!confirm(this.$t('Delete this list with all its tasks for all members?'))) return;
         this.$refs.listDialog?.close();
-        if (this.route.id === id) this.goBack('#/lists');
+        this.listGone(id);
         Alpine.store('undo').schedule(id, this.$t('List deleted'), async () => {
             await (await db.lists.findOne(id).exec())?.remove();
         });
@@ -800,7 +922,7 @@ Alpine.data('chorelist', () => ({
             await api.delete(`/lists/${id}/members/${encodeURIComponent(this.me)}`);
             this.$refs.listDialog?.close();
             replication?.resync();
-            this.goBack('#/lists');
+            this.listGone(id);
         });
     },
 
@@ -982,7 +1104,7 @@ Alpine.data('chorelist', () => ({
     async saveForm() {
         const form = this.form;
         const title = form.title.trim();
-        form.task_list_id ||= this.lists[0]?.id ?? null;
+        form.task_list_id ||= this.newTaskList();
         if (!title || !form.task_list_id) return;
         const schedule = this.formSchedule;
         if (schedule.mode === 'dates' && !schedule.dates.length) {
@@ -1032,7 +1154,9 @@ Alpine.data('chorelist', () => ({
             return;
         }
         const id = await this.insertTask({ ...fields, task_list_id: form.task_list_id });
-        location.replace(`#/list/${form.task_list_id}`);
+        localStorage.setItem(NEW_TASK_LIST_KEY, form.task_list_id);
+        // Back to where it was added from («Alle Aufgaben» or a list).
+        this.goBack(this.backLink);
         Alpine.store('notice').show(this.$t('“:task” added.', { task: fields.title }));
         return id;
     },
@@ -1055,7 +1179,8 @@ Alpine.data('chorelist', () => ({
     },
 
     deleteTask(task) {
-        if (this.route.view === 'task' || this.route.view === 'edit') this.goBack(`#/list/${task.task_list_id}`);
+        if (this.route.view === 'task') this.goBack(this.backLink);
+        else if (this.route.view === 'edit') this.goBack(tabHash('tasks', task.task_list_id));
         Alpine.store('undo').schedule(task.id, this.$t('“:name” deleted', { name: task.title }), async () => {
             await (await db.tasks.findOne(task.id).exec())?.remove();
         });
@@ -1196,29 +1321,33 @@ Alpine.data('chorelist', () => ({
     // ---- history
 
     /**
-     * Timeline of a list (or one task): completions, changes and missed occurrences, newest first.
+     * Timeline of a list, of all lists (`listId` null, the entries name their list) or of one task: completions,
+     * changes and missed occurrences, newest first.
      */
     history(listId, taskId = null) {
         const { member, task: taskFilter, missed: showMissed } = taskId ? { member: '', task: taskId, missed: true } : this.historyFilter;
+        const lists = new Set(listId ? [listId] : this.lists.map((list) => list.id));
+        // All lists: the list's name after who did it.
+        const where = (id) => (listId ? '' : ` · ${this.listById(id)?.name ?? ''}`);
         const entries = [];
         for (const c of Alpine.store('data').completions) {
-            if (c.task_list_id !== listId || !['done', 'extra', 'skipped'].includes(c.type)) continue;
+            if (!lists.has(c.task_list_id) || !['done', 'extra', 'skipped'].includes(c.type)) continue;
             if (taskFilter && c.task_id !== taskFilter) continue;
             if (member && c.user_email !== member) continue;
-            entries.push({ id: c.id, day: c.done_on, time: c.updated_at ?? '', kind: c.type, text: this.completionText(c), who: this.completionWho(c) });
+            entries.push({ id: c.id, day: c.done_on, time: c.updated_at ?? '', kind: c.type, text: this.completionText(c), who: this.completionWho(c) + where(c.task_list_id) });
         }
         for (const a of Alpine.store('data').activities) {
-            if (a.task_list_id !== listId || a.action === 'completion.skipped') continue;
+            if (!lists.has(a.task_list_id) || a.action === 'completion.skipped') continue;
             if (taskFilter && a.task_id !== taskFilter) continue;
             if (member && a.user_email !== member) continue;
-            entries.push({ id: a.id, day: a.created_at?.slice(0, 10), time: a.created_at ?? '', kind: 'activity', text: this.activityText(a), who: this.memberName(a.user_email, a.task_list_id) });
+            entries.push({ id: a.id, day: a.created_at?.slice(0, 10), time: a.created_at ?? '', kind: 'activity', text: this.activityText(a), who: this.memberName(a.user_email, a.task_list_id) + where(a.task_list_id) });
         }
         if (showMissed && !member) {
             const from = addDays(this.today, -MISSED_DAYS);
-            const tasks = this.visibleTasks.filter((task) => task.task_list_id === listId && (!taskFilter || task.id === taskFilter) && !task.archived);
+            const tasks = this.visibleTasks.filter((task) => lists.has(task.task_list_id) && (!taskFilter || task.id === taskFilter) && !task.archived);
             for (const task of tasks) {
                 for (const day of missed(task, this.completionsOf(task.id), task.starts_on > from ? task.starts_on : from, this.today)) {
-                    entries.push({ id: `missed-${task.id}-${day}`, day, time: '', kind: 'missed', text: this.$t('“:task” was not done', { task: task.title }), who: '' });
+                    entries.push({ id: `missed-${task.id}-${day}`, day, time: '', kind: 'missed', text: this.$t('“:task” was not done', { task: task.title }), who: where(task.task_list_id).slice(3) });
                 }
             }
         }
@@ -1317,6 +1446,19 @@ Alpine.data('chorelist', () => ({
         const colors = ['bg-sky-600', 'bg-amber-500', 'bg-emerald-600', 'bg-rose-500', 'bg-violet-500', 'bg-stone-500'];
 
         return colors[Math.max(0, members.indexOf(email)) % colors.length];
+    },
+    /** Line of a list in the statistics of all lists: done and missed in the last 90 days. */
+    listSummary(list) {
+        const from = addDays(this.today, -90);
+        let done = 0;
+        let missedCount = 0;
+        for (const task of this.visibleTasks) {
+            if (task.task_list_id !== list.id || task.archived) continue;
+            done += this.completionsOf(task.id).filter((c) => SCORED.includes(c.type) && c.done_on >= from).length;
+            missedCount += missed(task, this.completionsOf(task.id), task.starts_on > from ? task.starts_on : from, this.today).length;
+        }
+
+        return this.$t('Last 90 days: :done done, :missed missed', { done, missed: missedCount });
     },
     /** Per task: how often done in the last 90 days, missed, last time. */
     get taskStats() {

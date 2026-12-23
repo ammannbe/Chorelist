@@ -29,6 +29,23 @@ class AppShellTest extends TestCase
         $this->assertStringNotContainsString('bottom-[calc(0.75rem+env(safe-area-inset-bottom))]', $html);
     }
 
+    public function test_one_tasks_view_with_a_list_switcher_replaces_upcoming_and_lists(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+        $nav = substr($html, strpos($html, 'data-tab-bar'), strpos($html, '</nav>', strpos($html, 'data-tab-bar')) - strpos($html, 'data-tab-bar'));
+
+        // Switcher on top of the tabs («Alle Aufgaben» / one list) with the «…» of the shown list (navigation.js, view-switcher.js).
+        $this->assertStringContainsString('x-data="viewSwitcher({ value: () => viewId', $html);
+        $this->assertStringContainsString('menu: () => switcherMenu', $html);
+        // Tabs: tasks, history, statistics; Upcoming and Lists are gone, the lists are managed on #/lists.
+        foreach (['tasks', 'history', 'stats'] as $tab) {
+            $this->assertStringContainsString("@click.prevent=\"openTab('{$tab}')\"", $nav);
+        }
+        $this->assertStringNotContainsString("\$t('Upcoming')", $html);
+        $this->assertStringNotContainsString("\$t('Lists')", $nav);
+        $this->assertStringContainsString('x-text="$t(\'Manage lists\')"', $html);
+    }
+
     public function test_touch_targets_are_at_least_44_px(): void
     {
         $html = $this->get('/')->getContent();

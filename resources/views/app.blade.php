@@ -20,17 +20,17 @@
 <body class="min-h-dvh bg-stone-50 text-stone-900 antialiased" :class="{ 'is-offline': !$store.sync.online, 'has-tab-bar': showTabBar }" x-data="chorelist" x-cloak>
     <header class="sticky top-0 z-10 border-b border-stone-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div class="mx-auto flex h-12 max-w-xl items-center gap-2 px-3">
-            <a :href="backLink" @click.prevent="goBack()" x-show="!['home', 'lists', 'offline'].includes(route.view)" class="icon-button" :aria-label="$t('Back')">
+            <a :href="backLink" @click.prevent="goBack()" x-show="!showTabs && route.view !== 'offline'" class="icon-button" :aria-label="$t('Back')">
                 <svg viewBox="0 0 24 24" class="size-6"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </a>
 
             <h1 class="min-w-0 flex-1 truncate text-lg font-semibold">
-                <span x-show="['home', 'lists'].includes(route.view)" class="flex items-center gap-2">
+                {{-- Tabs: the app name, the list switcher below shows the list --}}
+                <span x-show="showTabs" class="flex items-center gap-2">
                     <img src="/favicon-96x96.png" alt="" class="size-7 rounded-md">
                     <span>{{ config('app.name') }}</span>
                 </span>
-                <span x-show="route.view === 'list' || route.view === 'history' || route.view === 'stats'" class="block truncate"
-                    x-text="list ? `${list.icon ? list.icon + ' ' : ''}${list.name}` : ''"></span>
+                <span x-show="route.view === 'lists'" class="block truncate" x-text="$t('Manage lists')"></span>
                 <span x-show="route.view === 'task'" class="block truncate" x-text="task?.title ?? ''"></span>
                 <span x-show="route.view === 'new'" class="block truncate" x-text="$t('New task')"></span>
                 <span x-show="route.view === 'edit'" class="block truncate" x-text="$t('Edit task')"></span>
@@ -66,18 +66,15 @@
                 }[$store.sync.status]"></span>
             </span>
 
-            <button type="button" x-show="list && route.view === 'list'" class="icon-button" :aria-label="$t('Edit list')" @click="openListDialog()">
-                <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
-            </button>
             {{-- News of the AccountManager (ANNOUNCEMENTS_DRIVER=account-manager, resources/js/announcements.js): bell with the
                  unread count, on the same views as the settings. Same markup in Shoppinglist and Chorelist. --}}
-            <a href="#/news" x-show="$store.announcements.enabled && ['home', 'lists', 'list'].includes(route.view)" class="icon-button relative"
+            <a href="#/news" x-show="$store.announcements.enabled && showTabs" class="icon-button relative"
                 :aria-label="$store.announcements.unread ? $t('News (:count unread)', { count: $store.announcements.unread }) : $t('News')">
                 <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
                 <span x-show="$store.announcements.unread" class="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[0.65rem] leading-4 font-semibold text-white"
                     x-text="$store.announcements.unread > 9 ? '9+' : $store.announcements.unread" aria-hidden="true"></span>
             </a>
-            <a href="#/settings" x-show="['home', 'lists', 'list'].includes(route.view)" class="icon-button" :aria-label="$t('Settings')">
+            <a href="#/settings" x-show="showTabs" class="icon-button" :aria-label="$t('Settings')">
                 <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.3 4.3c.4-1.7 3-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.7-.4-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3"/></svg>
             </a>
         </div>
@@ -113,7 +110,23 @@
 
     {{-- Bottom padding: room for the "New task" button and the floating tab bar (--tab-bar-space, app.css) --}}
     <main x-show="$store.sync.status !== 'broken'" class="mx-auto max-w-xl px-3 pt-4 pb-[calc(6rem+var(--tab-bar-space)+env(safe-area-inset-bottom))]">
-        {{-- Upcoming: suggestions and all tasks by due date --}}
+        {{-- List switcher on top of every tab (<x-view-switcher>, view-switcher.js; navigation.js): «Alle Aufgaben» (#/, the
+             former Upcoming), «Alle Listen» in the other tabs, or one list (#/list/<id>, #/history/<id>, #/stats/<id>).
+             Choosing replaces the history entry; the list goes along to the other tabs. «Neue Liste …» and the «…» (the
+             shown list's actions: edit, share, import, delete/leave; for all lists «Listen verwalten») sit next to it. --}}
+        <template x-if="showTabs && lists.length">
+            <x-view-switcher class="mb-5" label="$t('List')" value="viewId" views="listViewOptions" choose="chooseView(view)"
+                actions="switcherActions" menu="switcherMenu" menu-label="list ? $t('Actions for :name', { name: list.name }) : $t('More')" />
+        </template>
+        {{-- A list of a deep link that is not (or no longer) on this device --}}
+        <template x-if="showTabs && route.id && !list">
+            <p class="py-8 text-center text-stone-500">
+                <span x-text="$t('This list does not exist (anymore).')"></span>
+                <a href="#/" class="touch-target underline" @click.prevent="chooseView(null)" x-text="$t('Show all lists')"></a>
+            </p>
+        </template>
+
+        {{-- «Alle Aufgaben» (#/, the former Upcoming): suggestions and the tasks of all lists by due date --}}
         {{-- Every view exists at once, but its rows are only built while it is shown (`x-if` on the route): `x-show` alone
              still builds and updates hidden rows (agenda, history, statistics), which made the start and every change slower. --}}
         <section x-show="route.view === 'home'">
@@ -124,7 +137,7 @@
                             <p class="text-lg font-semibold" x-text="$t('Welcome to :app!')"></p>
                             <p class="text-stone-600" x-text="$t('Create a list for your household, add the chores and share the list with your flatmates or family.')"></p>
                             <div class="flex flex-wrap justify-center gap-2">
-                                <a href="#/lists" class="button inline-block" x-text="$t('Create a list')"></a>
+                                <a href="#/lists" class="button inline-block" @click.prevent="manageLists(true)" x-text="$t('Create a list')"></a>
                                 <button type="button" class="button-secondary" @click="openTemplateDialog()" x-text="`📋 ${$t('Import from a template')}`"></button>
                             </div>
                         </div>
@@ -169,12 +182,13 @@
             </template>
         </section>
 
-        {{-- Lists --}}
+        {{-- «Listen verwalten» (#/lists, the former Lists tab; switcher «…» or «Neue Liste …»): create, order, edit, share
+             and delete lists. A page with a back button to the tasks, no tab bar. --}}
         <section x-show="route.view === 'lists'">
             <template x-if="route.view === 'lists'">
                 <div>
                     <form @submit.prevent="createList()" class="mb-4 flex gap-2">
-                        <input x-model="newListName" class="field min-w-0 flex-1" :placeholder="$t('New list, e.g. Household')" :aria-label="$t('New list')" enterkeyhint="done" maxlength="255">
+                        <input x-model="newListName" data-new-list class="field min-w-0 flex-1" :placeholder="$t('New list, e.g. Household')" :aria-label="$t('New list')" enterkeyhint="done" maxlength="255">
                         <button class="button shrink-0" x-text="$t('Add')"></button>
                     </form>
                     <button type="button" class="mb-4 -mt-2 text-sm font-medium text-stone-600 underline" @click="openTemplateDialog()" x-text="`📋 ${$t('Import from a template')}`"></button>
@@ -187,7 +201,7 @@
                     <ul x-show="lists.length" class="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white" @row-move="moveRow('lists', $event.detail)">
                         <template x-for="item in lists" :key="item.id">
                             <x-swipe-row actions="listActions(item)" x-bind:data-sort-id="item.id">
-                                <a :href="`#/list/${item.id}`" class="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 pointer-coarse:pr-4 pointer-fine:pr-3" draggable="false">
+                                <a :href="`#/list/${item.id}`" @click.prevent="openOverview(`#/list/${item.id}`)" class="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 pointer-coarse:pr-4 pointer-fine:pr-3" draggable="false">
                                     <span class="w-7 shrink-0 text-center text-xl" aria-hidden="true" x-text="item.icon || '📋'"></span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block truncate font-medium" x-text="item.name"></span>
@@ -205,20 +219,14 @@
             </template>
         </section>
 
-        {{-- One list (`list` is also set on its history and statistics, which must not build it) --}}
+        {{-- One list (#/list/<id>, chosen in the switcher): the same groups as «Alle Aufgaben» (`list` is also set in the
+             other tabs, which must not build it) --}}
         <section x-show="route.view === 'list'">
-            <template x-if="!list && route.view === 'list'">
-                <p class="py-8 text-center text-stone-500">
-                    <span x-text="$t('This list does not exist (anymore).')"></span>
-                    <a href="#/lists" class="underline" x-text="$t('Back')"></a>
-                </p>
-            </template>
-
             <template x-if="list && route.view === 'list'">
                 <div class="space-y-6">
                     {{-- Ranking --}}
                     <template x-if="list.ranking_enabled && list.members.length">
-                        <a :href="`#/stats/${list.id}`" class="block rounded-xl border border-stone-200 bg-white p-4 hover:bg-stone-50">
+                        <a :href="`#/stats/${list.id}`" @click.prevent="openTab('stats')" class="block rounded-xl border border-stone-200 bg-white p-4 hover:bg-stone-50">
                             <span class="mb-2 flex items-center justify-between text-sm">
                                 <span class="font-semibold" x-text="`🏆 ${$t('Ranking')} · ${periodLabel(list.ranking_period)}`"></span>
                                 <span class="text-stone-500" aria-hidden="true">›</span>
@@ -237,13 +245,6 @@
                             </ol>
                         </a>
                     </template>
-
-                    <div class="flex flex-wrap gap-2 text-sm">
-                        <a :href="`#/history/${list.id}`" class="chip" x-text="`🕘 ${$t('History')}`"></a>
-                        <a :href="`#/stats/${list.id}`" class="chip" x-text="`📊 ${$t('Statistics')}`"></a>
-                        <button type="button" x-show="loggedIn" class="chip" @click="openListDialog(list, 'share')" x-text="`👥 ${list.is_owner ? $t('Share') : $t('Members')}`"></button>
-                        <button type="button" class="chip" @click="openWasteDialog(list.id)" x-text="`♻️ ${$t('Collection dates')}`"></button>
-                    </div>
 
                     {{-- Filter by category (this device) --}}
                     <div x-show="listCategories.length" class="flex flex-wrap items-center gap-2" role="group" :aria-label="$t('Filter by category')">
@@ -379,20 +380,20 @@
         {{-- New or changed task --}}
         @include('partials.task-form')
 
-        {{-- History of a list --}}
+        {{-- History tab (#/history: all lists, #/history/<id>: one list) --}}
         <section x-show="route.view === 'history'" class="space-y-4">
-            <template x-if="list && route.view === 'history'">
+            <template x-if="route.view === 'history' && (list || !route.id)">
                 <div class="space-y-4">
                     <div class="flex flex-wrap gap-2">
                         <select class="field min-w-0 flex-1" x-model="historyFilter.member" :aria-label="$t('Member')">
                             <option value="" x-text="$t('All members')"></option>
-                            <template x-for="member in list.members" :key="member.email">
-                                <option :value="member.email" x-text="memberName(member.email, list.id)"></option>
+                            <template x-for="member in historyMembers" :key="member.email">
+                                <option :value="member.email" x-text="memberName(member.email, list?.id)"></option>
                             </template>
                         </select>
                         <select class="field min-w-0 flex-1" x-model="historyFilter.task" :aria-label="$t('Task')">
                             <option value="" x-text="$t('All tasks')"></option>
-                            <template x-for="each in visibleTasks.filter((t) => t.task_list_id === list.id)" :key="each.id">
+                            <template x-for="each in scopeTasks" :key="each.id">
                                 <option :value="each.id" x-text="each.title"></option>
                             </template>
                         </select>
@@ -401,13 +402,41 @@
                         <input type="checkbox" class="size-5 shrink-0 accent-sky-700" x-model="historyFilter.missed">
                         <span x-text="$t('Show missed dates')"></span>
                     </label>
-                    <x-history-days list="list.id" />
+                    <x-history-days list="list?.id ?? null" />
                 </div>
             </template>
         </section>
 
-        {{-- Statistics of a list --}}
+        {{-- Statistics tab: one list (#/stats/<id>) with ranking, points per week and tasks; all lists (#/stats) one card
+             per list (ranking or done/missed in 90 days), a tap chooses the list in the switcher --}}
         <section x-show="route.view === 'stats'">
+            <template x-if="route.view === 'stats' && !route.id">
+                <ul class="space-y-3">
+                    <template x-for="each in lists" :key="each.id">
+                        <li>
+                            <button type="button" class="block w-full rounded-xl border border-stone-200 bg-white p-4 text-left hover:bg-stone-50" @click="chooseView(each.id)">
+                                <span class="flex items-center justify-between gap-2 text-sm">
+                                    <span class="truncate font-semibold" x-text="`${each.icon || '📋'} ${each.name}`"></span>
+                                    <span class="text-stone-500" aria-hidden="true">›</span>
+                                </span>
+                                <template x-if="each.ranking_enabled && each.members?.length">
+                                    <ol class="mt-2 space-y-1.5">
+                                        <template x-for="(row, index) in rankingOf(each).slice(0, 3)" :key="row.email">
+                                            <li class="flex items-center gap-3 text-sm">
+                                                <span class="w-5 text-center" x-text="['🥇', '🥈', '🥉'][index]"></span>
+                                                <span class="min-w-0 flex-1 truncate" :class="row.email === me && 'font-semibold'" x-text="memberName(row.email, each.id)"></span>
+                                                <span class="tabular-nums" x-text="`${row.points} ★`"></span>
+                                            </li>
+                                        </template>
+                                    </ol>
+                                </template>
+                                <span class="mt-2 block text-xs text-stone-500" x-text="listSummary(each)"></span>
+                            </button>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+
             <template x-if="list && route.view === 'stats'">
                 <div class="space-y-6">
                     <div x-show="list.ranking_enabled">
@@ -500,22 +529,29 @@
         </section>
     </main>
 
-    {{-- Overview tabs, a floating bar at the bottom (same look as Shoppinglist, tab-bar.js): Upcoming and Lists. Hidden
-         while the on-screen keyboard is open (watchKeyboard). The "New task" button, toasts and the install hint sit above
-         it (--tab-bar-space); dialogs are in the top layer above it. --}}
+    {{-- Tabs, a floating bar at the bottom (same look as Shoppinglist, tab-bar.js, navigation.js): Tasks («Alle Aufgaben»
+         or one list), History and Statistics; the list chosen in the switcher goes along. Tasks is the root entry, the other
+         tabs sit one history entry above it (navigation.js `tabStep`). Hidden while the on-screen keyboard is open
+         (watchKeyboard). The "New task" button, toasts and the install hint sit above it (--tab-bar-space); dialogs are in
+         the top layer above it. --}}
     <nav x-show="showTabBar" data-tab-bar class="tab-bar" :aria-label="$t('Overview')">
-        <a href="#/" @click.prevent="openTab('#/')" class="tab" :class="route.view === 'home' && 'tab-active'" :aria-current="route.view === 'home' && 'page'">
+        <a :href="tabLink('tasks')" @click.prevent="openTab('tasks')" class="tab" :class="tab === 'tasks' && 'tab-active'" :aria-current="tab === 'tasks' && 'page'">
             <svg viewBox="0 0 24 24" class="size-[1.375rem] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/></svg>
-            <span class="max-w-full truncate" x-text="$t('Upcoming')"></span>
+            <span class="max-w-full truncate" x-text="$t('Tasks')"></span>
         </a>
-        <a href="#/lists" @click.prevent="openTab('#/lists')" class="tab" :class="route.view === 'lists' && 'tab-active'" :aria-current="route.view === 'lists' && 'page'">
-            <svg viewBox="0 0 24 24" class="size-[1.375rem] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2 2.3-2.2M4 18l1.2 1.2 2.3-2.2"/></svg>
-            <span class="max-w-full truncate" x-text="$t('Lists')"></span>
+        <a :href="tabLink('history')" @click.prevent="openTab('history')" class="tab" :class="tab === 'history' && 'tab-active'" :aria-current="tab === 'history' && 'page'">
+            <svg viewBox="0 0 24 24" class="size-[1.375rem] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/></svg>
+            <span class="max-w-full truncate" x-text="$t('History')"></span>
+        </a>
+        <a :href="tabLink('stats')" @click.prevent="openTab('stats')" class="tab" :class="tab === 'stats' && 'tab-active'" :aria-current="tab === 'stats' && 'page'">
+            <svg viewBox="0 0 24 24" class="size-[1.375rem] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg>
+            <span class="max-w-full truncate" x-text="$t('Statistics')"></span>
         </a>
     </nav>
 
     {{-- New task (above the tab bar and the toasts) --}}
-    <a x-show="['home', 'list'].includes(route.view) && lists.length" :href="`#/new/${route.view === 'list' ? route.id : ''}`"
+    {{-- From «Alle Aufgaben» the form takes the list a task was added to last (newTaskList), its list field is on top --}}
+    <a x-show="tab === 'tasks' && lists.length && (!route.id || list)" :href="`#/new/${route.view === 'list' ? route.id : ''}`"
         class="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(1rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-20 grid size-14 place-items-center rounded-full bg-sky-700 text-white shadow-lg hover:bg-sky-800"
         :class="($store.undo.toast || $store.notice.text || $store.update.visible) && 'bottom-[calc(5rem+var(--tab-bar-space)+env(safe-area-inset-bottom))]'"
         :aria-label="$t('New task')">
