@@ -27,7 +27,7 @@ Stand: 1. November 2026. Ämtli-App wie die «Aufgaben» von Flatastic, ohne Ein
   - erster Termin, Zeit zum Erledigen (Start → Ende, z. B. 1 Woche), Enddatum, Pausieren, Archivieren
   - Erinnerungen am Fälligkeitstag, 1/2 Tage oder 1 Woche vorher, am ersten Tag des Zeitfensters
 - Erledigen (rückgängig machbar), Überspringen, Verschieben (bis vor den nächsten Termin), vorziehen, extra.
-- Übersicht «Anstehend» über alle Listen: Überfällig, Heute, Nächste 7 Tage, Später, Nach Bedarf, Pausiert.
+- «Alle Aufgaben» über alle Listen (früher «Anstehend»; Listenwahl oben wie «Alle Listen» in Shoppinglist): Überfällig, Heute, Nächste 7 Tage, Später, Nach Bedarf, Pausiert. Tabs: Aufgaben, Verlauf, Statistik, Abfuhrtermine; Filter und Sortierung als Symbole.
 - Verlauf pro Liste und Aufgabe: erledigt/übersprungen/extra (mit Punkten), Änderungen (Feld alt → neu), Mitglieder, verschoben, rückgängig, verpasste Termine; Filter nach Person und Aufgabe.
 - Ranking pro Liste (optional; Woche ab Montag, Monat oder gesamt) mit fairem Anteil nach anwesenden Tagen (Ferien), Statistik (Punkte pro Woche, erledigt/verpasst pro Aufgabe).
 - Ferien: keine Erinnerungen, faires Ranking.
