@@ -47,6 +47,26 @@ class AppShellTest extends TestCase
         $this->assertStringContainsString('x-text="$t(\'Manage lists\')"', $html);
     }
 
+    public function test_filter_and_sort_are_icon_buttons_with_a_popover_next_to_the_switcher(): void
+    {
+        $html = html_entity_decode($this->get('/')->assertOk()->getContent(), ENT_QUOTES);
+
+        // <x-popover>: 44 px icon button with aria-expanded and a dot while active, the panel closes outside and on Escape.
+        foreach (['filter', 'sort'] as $name) {
+            $this->assertStringContainsString("data-{$name}-button class=\"icon-button relative", $html);
+            $this->assertStringContainsString(":aria-expanded=\"openPopover === '{$name}'\"", $html);
+            $this->assertStringContainsString("@click.outside=\"openPopover === '{$name}' && closePopover()\"", $html);
+            $this->assertStringContainsString("@keydown.escape.stop=\"openPopover === '{$name}' && closePopover(true)\"", $html);
+        }
+        $this->assertStringContainsString('active="categoryFilter !== \'\'"', file_get_contents(resource_path('views/app.blade.php')));
+        $this->assertStringContainsString('x-show="taskSortActive"', $html);
+        $this->assertStringContainsString('@click="resetHistoryFilter(); closePopover(true)"', $html);
+        // The former inline controls are gone: category chips, history selects above the timeline, "Sort: A–Z".
+        $this->assertStringNotContainsString(":aria-label=\"\$t('Filter by category')\"", $html);
+        $this->assertStringNotContainsString("\$t('Sort:')", $html);
+        $this->assertSame(1, substr_count($html, 'x-model="historyFilter.member"'));
+    }
+
     public function test_touch_targets_are_at_least_44_px(): void
     {
         $html = $this->get('/')->getContent();
@@ -58,7 +78,6 @@ class AppShellTest extends TestCase
         $this->assertStringContainsString('.touch-target::before', $css);
         $this->assertStringContainsString('.filter-chip::before', $css);
         // Wrapped pill rows keep 8 px between them, so the hit areas do not overlap.
-        $this->assertStringContainsString('class="flex flex-wrap items-center gap-2" role="group" :aria-label="$t(\'Filter by category\')"', $html);
         $this->assertStringContainsString('class="mb-2 flex flex-wrap gap-2" role="group" :aria-label="$t(\'Period\')"', $html);
         $this->assertStringNotContainsString('flex-wrap items-center gap-1.5', $html);
         // Small text actions of a task and the undo button.

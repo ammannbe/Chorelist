@@ -24,6 +24,7 @@ import { isTextEntry, keyboardOpen } from './tab-bar.js';
 import { TEMPLATES, templateTask } from './templates.js';
 import { createUndoStore } from './undo.js';
 import { serverReachable, updateNoticeVisible } from './update-notice.js';
+import { compareEntries, DEFAULT_HISTORY_FILTER, DEFAULT_TASK_SORT, historyFilterActive, normalizeTaskSort, TASK_SORT_KEY, TASK_SORTS } from './view-options.js';
 import { viewSwitcher } from './view-switcher.js';
 
 const RESYNC_INTERVAL = 30_000;
@@ -234,6 +235,12 @@ Alpine.data('chorelist', () => ({
     historyFilter: { member: '', task: '', missed: true },
     statsPeriod: 'all',
     categoryFilters: JSON.parse(localStorage.getItem(CATEGORY_FILTER_KEY) ?? '{}'),
+    // Order of the tasks within a group (view-options.js, device only).
+    taskSort: normalizeTaskSort(localStorage.getItem(TASK_SORT_KEY)),
+    taskSorts: TASK_SORTS,
+    // Open filter/sort popover next to the switcher (`<x-popover>`): its name, and the button to return the focus to.
+    openPopover: null,
+    popoverButton: null,
     showLater: false,
     showArchived: false,
     icons: ICONS,
@@ -248,8 +255,13 @@ Alpine.data('chorelist', () => ({
 
     init() {
         this.watchKeyboard();
-        const layers = closeLayersOnBack({ menuOpen: () => this.menu !== null, closeMenu: () => { this.menu = null; } });
+        // The "…" menu and the filter/sort popovers close on back like dialogs.
+        const layers = closeLayersOnBack({
+            menuOpen: () => this.menu !== null || this.openPopover !== null,
+            closeMenu: () => { this.menu = null; this.openPopover = null; },
+        });
         this.$watch('menu', (menu) => (menu ? layers.opened() : layers.closed()));
+        this.$watch('openPopover', (name) => (name ? layers.opened() : layers.closed()));
         const parse = (event) => {
             // Outdated or unknown hashes (e.g. #/list without an id) are replaced (navigation.js).
             const redirect = location.pathname === '/' ? redirectedHash(location.hash) : null;
@@ -263,11 +275,12 @@ Alpine.data('chorelist', () => ({
             // Any other path means the service worker served the app shell offline.
             this.route = location.pathname === '/' ? { view, id } : { view: 'offline', id: null };
             this.menu = null;
+            this.openPopover = null;
             this.form = null;
             if (this.route.view === 'new') this.form = emptyForm(id ?? this.newTaskList(), this.today);
             if (this.route.view === 'edit') this.openForm(id);
             if (this.route.view === 'stats') this.statsPeriod = this.listById(id)?.ranking_period ?? 'all';
-            if (this.route.view === 'history') this.historyFilter = { member: '', task: '', missed: true };
+            if (this.route.view === 'history') this.historyFilter = { ...DEFAULT_HISTORY_FILTER };
             window.scrollTo(0, 0);
             if (this.route.view === 'news') this.openNews(id);
         };
@@ -353,12 +366,8 @@ Alpine.data('chorelist', () => ({
             const state = this.stateOf(task);
             groups[groupOf(task, state, today)].push({ task, state });
         }
-        const sortKey = (entry) => entry.state.due ?? entry.state.start ?? entry.state.last_done ?? '';
-        for (const key of GROUPS) {
-            groups[key].sort((a, b) => (key === 'on_demand'
-                ? (a.state.last_done ?? '').localeCompare(b.state.last_done ?? '')
-                : sortKey(a).localeCompare(sortKey(b))) || a.task.title.localeCompare(b.task.title));
-        }
+        const locale = Alpine.store('i18n').locale.replace('_', '-');
+        for (const key of GROUPS) groups[key].sort(compareEntries(this.taskSort, key, locale));
 
         return GROUPS.map((key) => ({ key, label: this.groupLabel(key), entries: groups[key] })).filter((group) => group.entries.length);
     },
@@ -368,9 +377,11 @@ Alpine.data('chorelist', () => ({
             on_demand: this.$t('When needed'), paused: this.$t('Paused'), finished: this.$t('Done for good'),
         }[key];
     },
-    /** Overview: all lists, with the personal suggestions on top. */
+    /** «Alle Aufgaben»: all lists (category filter of ALL), with the personal suggestions on top. */
     get agenda() {
-        return this.grouped(this.visibleTasks);
+        const filter = this.categoryFilter;
+
+        return this.grouped(this.visibleTasks.filter((task) => !filter || task.category === filter));
     },
     get listGroups() {
         if (!this.list) return [];
@@ -381,19 +392,56 @@ Alpine.data('chorelist', () => ({
     get archivedTasks() {
         return this.list ? this.visibleTasks.filter((task) => task.task_list_id === this.list.id && task.archived) : [];
     },
+    /** Categories of the shown list or of all lists (filter popover). */
     get listCategories() {
-        if (!this.list) return [];
-
-        return [...new Set(this.visibleTasks.filter((task) => task.task_list_id === this.list.id && task.category).map((task) => task.category))].sort();
+        return [...new Set(this.scopeTasks.filter((task) => task.category && !task.archived).map((task) => task.category))].sort();
     },
+    /** Category filter of the shown list or of all lists (ALL), stored per list on the device. */
     get categoryFilter() {
-        const filter = this.categoryFilters[this.route.id] ?? '';
+        const filter = this.categoryFilters[this.list?.id ?? ALL] ?? '';
 
         return this.listCategories.includes(filter) ? filter : '';
     },
     setCategoryFilter(category) {
-        this.categoryFilters = { ...this.categoryFilters, [this.route.id]: category };
+        this.categoryFilters = { ...this.categoryFilters, [this.list?.id ?? ALL]: category };
         localStorage.setItem(CATEGORY_FILTER_KEY, JSON.stringify(this.categoryFilters));
+    },
+    setTaskSort(sort) {
+        this.taskSort = normalizeTaskSort(sort);
+        if (this.taskSort === DEFAULT_TASK_SORT) localStorage.removeItem(TASK_SORT_KEY);
+        else localStorage.setItem(TASK_SORT_KEY, this.taskSort);
+    },
+    taskSortLabel(sort) {
+        return { due: this.$t('Due date'), name: this.$t('Name (A–Z)'), points: this.$t('Points (most first)') }[sort];
+    },
+    get taskSortActive() {
+        return this.taskSort !== DEFAULT_TASK_SORT;
+    },
+    get historyFilterActive() {
+        return historyFilterActive(this.historyFilter);
+    },
+    resetHistoryFilter() {
+        this.historyFilter = { ...DEFAULT_HISTORY_FILTER };
+    },
+
+    // ---- filter/sort popovers next to the switcher (`<x-popover>`), one open at a time
+
+    togglePopover(name, button) {
+        if (this.openPopover === name) {
+            this.closePopover();
+            return;
+        }
+        this.menu = null;
+        this.openPopover = name;
+        this.popoverButton = button;
+        // Keyboard: into the panel (its first control).
+        this.$nextTick(() => button.parentElement.querySelector('[data-popover-panel] input, [data-popover-panel] select, [data-popover-panel] button')?.focus({ preventScroll: true }));
+    },
+    /** `focus`: back to the button (Escape, a choice that closes it). */
+    closePopover(focus = false) {
+        if (!this.openPopover) return;
+        this.openPopover = null;
+        if (focus) this.popoverButton?.focus();
     },
     /** Open tasks (overdue or due today) of a list, for the badges. */
     dueCount(listId) {
@@ -406,7 +454,9 @@ Alpine.data('chorelist', () => ({
 
     get suggestions() {
         if (!Alpine.store('prefs').recommendations) return [];
-        const entries = this.visibleTasks.filter((task) => !task.archived).map((task) => ({ task, state: this.stateOf(task) }));
+        // The category filter of «Alle Aufgaben» applies to them too.
+        const filter = this.categoryFilter;
+        const entries = this.visibleTasks.filter((task) => !task.archived && (!filter || task.category === filter)).map((task) => ({ task, state: this.stateOf(task) }));
 
         return recommendations({
             email: this.me,
@@ -680,6 +730,7 @@ Alpine.data('chorelist', () => ({
     },
 
     openMenu(target, actions) {
+        this.openPopover = null;
         const rect = target.getBoundingClientRect();
         const below = rect.bottom + 48 * actions.length + 16 < window.innerHeight;
         this.menu = {

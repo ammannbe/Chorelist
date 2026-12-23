@@ -116,7 +116,82 @@
              shown list's actions: edit, share, import, delete/leave; for all lists «Listen verwalten») sit next to it. --}}
         <template x-if="showTabs && lists.length">
             <x-view-switcher class="mb-5" label="$t('List')" value="viewId" views="listViewOptions" choose="chooseView(view)"
-                actions="switcherActions" menu="switcherMenu" menu-label="list ? $t('Actions for :name', { name: list.name }) : $t('More')" />
+                actions="switcherActions" menu="switcherMenu" menu-label="list ? $t('Actions for :name', { name: list.name }) : $t('More')">
+                {{-- Tasks: filter by category (per list or all lists, this device) and order of the tasks and lists --}}
+                <template x-if="tab === 'tasks' && (list || !route.id)">
+                    <div class="flex shrink-0 items-center gap-2">
+                        <x-popover name="filter" label="$t('Filter')" active="categoryFilter !== ''">
+                            <fieldset>
+                                <legend class="mb-1 font-medium text-stone-600" x-text="$t('Category')"></legend>
+                                <p x-show="!listCategories.length" class="py-2 text-stone-500" x-text="$t('No categories yet. Give a task a category to filter by it.')"></p>
+                                <label x-show="listCategories.length" class="flex min-h-11 cursor-pointer items-center gap-3">
+                                    <input type="radio" name="category-filter" class="size-5 shrink-0 accent-sky-700" :checked="!categoryFilter" @change="setCategoryFilter('')">
+                                    <span x-text="$t('All categories')"></span>
+                                </label>
+                                <template x-for="category in listCategories" :key="category">
+                                    <label class="flex min-h-11 cursor-pointer items-center gap-3">
+                                        <input type="radio" name="category-filter" class="size-5 shrink-0 accent-sky-700" :checked="categoryFilter === category" @change="setCategoryFilter(category)">
+                                        <span class="min-w-0 truncate" x-text="category"></span>
+                                    </label>
+                                </template>
+                            </fieldset>
+                            <button type="button" x-show="categoryFilter" class="min-h-11 w-full border-t border-stone-200 pt-2 text-left font-medium text-sky-800" @click="setCategoryFilter(''); closePopover(true)" x-text="$t('Reset')"></button>
+                        </x-popover>
+                        <x-popover name="sort" icon="sort" label="$t('Sort')" active="taskSortActive">
+                            <fieldset>
+                                <legend class="mb-1 font-medium text-stone-600" x-text="$t('Sort tasks by')"></legend>
+                                <template x-for="sort in taskSorts" :key="sort">
+                                    <label class="flex min-h-11 cursor-pointer items-center gap-3">
+                                        <input type="radio" name="task-sort" class="size-5 shrink-0 accent-sky-700" :checked="taskSort === sort" @change="setTaskSort(sort)">
+                                        <span x-text="taskSortLabel(sort)"></span>
+                                    </label>
+                                </template>
+                            </fieldset>
+                            {{-- The order of the lists (switcher, «Listen verwalten»), a setting of the account --}}
+                            <div x-show="lists.length > 1" class="border-t border-stone-200 pt-3">
+                                <fieldset>
+                                    <legend class="mb-1 font-medium text-stone-600" x-text="$t('Order of the lists')"></legend>
+                                    <template x-for="sort in sorts" :key="sort">
+                                        <label class="flex min-h-11 cursor-pointer items-center gap-3">
+                                            <input type="radio" name="list-sort" class="size-5 shrink-0 accent-sky-700" :checked="$store.prefs.list_sort === sort" @change="$store.prefs.set('list_sort', sort)">
+                                            <span x-text="sortLabel(sort)"></span>
+                                        </label>
+                                    </template>
+                                </fieldset>
+                            </div>
+                            <button type="button" x-show="taskSortActive" class="min-h-11 w-full border-t border-stone-200 pt-2 text-left font-medium text-sky-800" @click="setTaskSort('due'); closePopover(true)" x-text="$t('Reset')"></button>
+                        </x-popover>
+                    </div>
+                </template>
+                {{-- History: member, task, missed dates (reset when another list is chosen) --}}
+                <template x-if="tab === 'history' && (list || !route.id)">
+                    <x-popover name="filter" label="$t('Filter')" active="historyFilterActive">
+                        <label class="block">
+                            <span class="label" x-text="$t('Member')"></span>
+                            <select class="field w-full" x-model="historyFilter.member">
+                                <option value="" x-text="$t('All members')"></option>
+                                <template x-for="member in historyMembers" :key="member.email">
+                                    <option :value="member.email" x-text="memberName(member.email, list?.id)"></option>
+                                </template>
+                            </select>
+                        </label>
+                        <label class="block">
+                            <span class="label" x-text="$t('Task')"></span>
+                            <select class="field w-full" x-model="historyFilter.task">
+                                <option value="" x-text="$t('All tasks')"></option>
+                                <template x-for="each in scopeTasks" :key="each.id">
+                                    <option :value="each.id" x-text="each.title"></option>
+                                </template>
+                            </select>
+                        </label>
+                        <label class="flex min-h-11 cursor-pointer items-center gap-3">
+                            <input type="checkbox" class="size-5 shrink-0 accent-sky-700" x-model="historyFilter.missed">
+                            <span x-text="$t('Show missed dates')"></span>
+                        </label>
+                        <button type="button" x-show="historyFilterActive" class="min-h-11 w-full border-t border-stone-200 pt-2 text-left font-medium text-sky-800" @click="resetHistoryFilter(); closePopover(true)" x-text="$t('Reset')"></button>
+                    </x-popover>
+                </template>
+            </x-view-switcher>
         </template>
         {{-- A list of a deep link that is not (or no longer) on this device --}}
         <template x-if="showTabs && route.id && !list">
@@ -177,7 +252,8 @@
                     </template>
                     <button type="button" x-show="agenda.some((group) => group.key === 'later')" class="text-sm font-medium text-stone-600 underline"
                         @click="showLater = !showLater" x-text="showLater ? $t('Hide later tasks') : $t('Show later tasks (:count)', { count: agenda.find((group) => group.key === 'later')?.entries.length ?? 0 })"></button>
-                    <p x-show="lists.length && !agenda.length" class="py-8 text-center text-stone-500" x-text="$t('No tasks yet.')"></p>
+                    <p x-show="lists.length && !agenda.length && !categoryFilter" class="py-8 text-center text-stone-500" x-text="$t('No tasks yet.')"></p>
+                    <p x-show="lists.length && !agenda.length && categoryFilter" class="py-8 text-center text-stone-500" x-text="$t('No tasks in this category.')"></p>
                 </div>
             </template>
         </section>
@@ -191,11 +267,21 @@
                         <input x-model="newListName" data-new-list class="field min-w-0 flex-1" :placeholder="$t('New list, e.g. Household')" :aria-label="$t('New list')" enterkeyhint="done" maxlength="255">
                         <button class="button shrink-0" x-text="$t('Add')"></button>
                     </form>
-                    <button type="button" class="mb-4 -mt-2 text-sm font-medium text-stone-600 underline" @click="openTemplateDialog()" x-text="`📋 ${$t('Import from a template')}`"></button>
+                    <div class="mb-4 -mt-2 flex items-center justify-between gap-2">
+                        <button type="button" class="touch-target text-sm font-medium text-stone-600 underline" @click="openTemplateDialog()" x-text="`📋 ${$t('Import from a template')}`"></button>
+                        {{-- Order of the lists (same choice as in the sort popover of the tasks) --}}
+                        <x-popover x-show="lists.length > 1" name="list-sort" icon="sort" label="$t('Order of the lists')" active="false">
+                            <template x-for="sort in sorts" :key="sort">
+                                <label class="flex min-h-11 cursor-pointer items-center gap-3">
+                                    <input type="radio" name="manage-list-sort" class="size-5 shrink-0 accent-sky-700" :checked="$store.prefs.list_sort === sort" @change="$store.prefs.set('list_sort', sort); closePopover(true)">
+                                    <span x-text="sortLabel(sort)"></span>
+                                </label>
+                            </template>
+                        </x-popover>
+                    </div>
 
                     <p x-show="!lists.length" class="py-8 text-center text-stone-500" x-text="$t('No lists yet.')"></p>
 
-                    <x-sort-select x-show="lists.length > 1" value="$store.prefs.list_sort" change="$store.prefs.set('list_sort', $event.target.value)" />
 
                     {{-- Hold a row and move it (touch) or drag it (mouse) to change the order. --}}
                     <ul x-show="lists.length" class="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white" @row-move="moveRow('lists', $event.detail)">
@@ -246,19 +332,11 @@
                         </a>
                     </template>
 
-                    {{-- Filter by category (this device) --}}
-                    <div x-show="listCategories.length" class="flex flex-wrap items-center gap-2" role="group" :aria-label="$t('Filter by category')">
-                        <button type="button" class="filter-chip" :class="!categoryFilter && 'filter-chip-active'" @click="setCategoryFilter('')" x-text="$t('All')"></button>
-                        <template x-for="category in listCategories" :key="category">
-                            <button type="button" class="filter-chip" :class="categoryFilter === category && 'filter-chip-active'" @click="setCategoryFilter(category)" x-text="category"></button>
-                        </template>
-                    </div>
-
                     <div x-show="!listGroups.length && !categoryFilter" class="space-y-3 py-6 text-center">
                         <p class="text-stone-500" x-text="$t('No tasks yet. Add the first one with +.')"></p>
                         <button type="button" class="button-secondary" @click="openTemplateDialog(list.id)" x-text="`📋 ${$t('Import from a template')}`"></button>
                     </div>
-                    <p x-show="!listGroups.length && categoryFilter" class="py-6 text-center text-stone-500" x-text="$t('No tasks yet. Add the first one with +.')"></p>
+                    <p x-show="!listGroups.length && categoryFilter" class="py-6 text-center text-stone-500" x-text="$t('No tasks in this category.')"></p>
 
                     <template x-for="group in listGroups" :key="group.key">
                         <div>
@@ -380,28 +458,10 @@
         {{-- New or changed task --}}
         @include('partials.task-form')
 
-        {{-- History tab (#/history: all lists, #/history/<id>: one list) --}}
+        {{-- History tab (#/history: all lists, #/history/<id>: one list); its filter is the popover next to the switcher --}}
         <section x-show="route.view === 'history'" class="space-y-4">
             <template x-if="route.view === 'history' && (list || !route.id)">
                 <div class="space-y-4">
-                    <div class="flex flex-wrap gap-2">
-                        <select class="field min-w-0 flex-1" x-model="historyFilter.member" :aria-label="$t('Member')">
-                            <option value="" x-text="$t('All members')"></option>
-                            <template x-for="member in historyMembers" :key="member.email">
-                                <option :value="member.email" x-text="memberName(member.email, list?.id)"></option>
-                            </template>
-                        </select>
-                        <select class="field min-w-0 flex-1" x-model="historyFilter.task" :aria-label="$t('Task')">
-                            <option value="" x-text="$t('All tasks')"></option>
-                            <template x-for="each in scopeTasks" :key="each.id">
-                                <option :value="each.id" x-text="each.title"></option>
-                            </template>
-                        </select>
-                    </div>
-                    <label class="flex min-h-11 items-center gap-2 text-sm text-stone-600">
-                        <input type="checkbox" class="size-5 shrink-0 accent-sky-700" x-model="historyFilter.missed">
-                        <span x-text="$t('Show missed dates')"></span>
-                    </label>
                     <x-history-days list="list?.id ?? null" />
                 </div>
             </template>

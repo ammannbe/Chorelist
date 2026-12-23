@@ -870,5 +870,17 @@
     "Last 90 days: :done done, :missed missed": "Letzte 90 Tage: :done erledigt, :missed verpasst",
     "No collection dates in the next 90 days.": "Keine Abfuhrtermine in den nächsten 90 Tagen.",
     "Import the collection calendar of your municipality, or add a task on specific dates.": "Importiere den Abfuhrkalender deiner Gemeinde oder erfasse eine Aufgabe an bestimmten Daten.",
-    "Collections": "Abfuhr"
+    "Collections": "Abfuhr",
+    "Filter": "Filter",
+    "Sort": "Sortieren",
+    "Reset": "Zurücksetzen",
+    "active": "aktiv",
+    "All categories": "Alle Kategorien",
+    "No categories yet. Give a task a category to filter by it.": "Noch keine Kategorien. Gib einer Aufgabe eine Kategorie, um danach zu filtern.",
+    "Sort tasks by": "Aufgaben sortieren nach",
+    "Order of the lists": "Reihenfolge der Listen",
+    "Due date": "Fälligkeit",
+    "Name (A–Z)": "Name (A–Z)",
+    "Points (most first)": "Punkte (meiste zuerst)",
+    "No tasks in this category.": "Keine Aufgaben in dieser Kategorie."
 }
