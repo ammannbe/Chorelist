@@ -54,7 +54,6 @@ html.row-held body {
 
 .dark .text-white,
 .dark .button,
-.dark .tab-active,
 .dark .filter-chip-active,
 .dark .bg-stone-900 {
     --color-white: #fff;
@@ -67,6 +66,16 @@ html.row-held body {
 
 [x-cloak] {
     display: none !important;
+}
+
+/* Space the floating tab bar takes at the bottom (`body.has-tab-bar`: Upcoming and Lists, keyboard closed): the page's
+   bottom padding, the "New task" button, toasts and the install hint add it, so the bar never covers them. Bar: 3.5rem
+   high, 0.5rem above the bottom edge (plus the safe area), 0.5rem gap above it. Same as Shoppinglist. */
+:root {
+    --tab-bar-space: 0px;
+}
+body.has-tab-bar {
+    --tab-bar-space: 4.5rem;
 }
 
 /* Links to server pages are unavailable offline. */
@@ -141,12 +150,18 @@ html.row-held body {
         @apply mx-3 grid size-6 shrink-0 place-items-center rounded-full border-2 border-stone-300 hover:border-sky-600;
     }
 
-    .tab {
-        @apply flex-1 rounded-lg px-3 py-1.5 text-center text-sm font-medium text-stone-600 hover:bg-stone-100;
+    /* Floating tab bar at the bottom (Upcoming, Lists; app.blade.php `[data-tab-bar]`, same as Shoppinglist): a
+       translucent rounded bar, each tab an icon over a small label; the active one a tinted pill. z-[15]: above the page
+       and the sticky header (z-10), below the "New task" button (z-20), menus and toasts. Dark mode: the palette swap
+       turns white/stone/sky into the dark tints. */
+    .tab-bar {
+        @apply fixed inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-[15] mx-auto flex h-14 max-w-xl items-stretch gap-1 rounded-full border border-stone-200/80 bg-white/80 p-1 shadow-lg backdrop-blur-md;
     }
-
+    .tab {
+        @apply flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[0.6875rem] leading-none font-medium text-stone-600 hover:bg-stone-100/80;
+    }
     .tab-active {
-        @apply bg-sky-700 text-white hover:bg-sky-700;
+        @apply bg-sky-100 text-sky-900 hover:bg-sky-100;
     }
 
     .chip {

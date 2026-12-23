@@ -17,9 +17,9 @@
     App shell: cached by the service worker and used offline. It must not contain user data
     or server side translations, the UI translates itself ($t) and reads the local database.
 --}}
-<body class="min-h-dvh bg-stone-50 text-stone-900 antialiased" :class="$store.sync.online || 'is-offline'" x-data="chorelist" x-cloak>
+<body class="min-h-dvh bg-stone-50 text-stone-900 antialiased" :class="{ 'is-offline': !$store.sync.online, 'has-tab-bar': showTabBar }" x-data="chorelist" x-cloak>
     <header class="sticky top-0 z-10 border-b border-stone-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div class="mx-auto flex h-14 max-w-xl items-center gap-2 px-3">
+        <div class="mx-auto flex h-12 max-w-xl items-center gap-2 px-3">
             <a :href="backLink" @click.prevent="goBack()" x-show="!['home', 'lists', 'offline'].includes(route.view)" class="icon-button" :aria-label="$t('Back')">
                 <svg viewBox="0 0 24 24" class="size-6"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </a>
@@ -81,12 +81,6 @@
                 <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.3 4.3c.4-1.7 3-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.7-.4-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3"/></svg>
             </a>
         </div>
-
-        {{-- Overview tabs --}}
-        <nav x-show="['home', 'lists'].includes(route.view)" class="mx-auto flex max-w-xl gap-1 px-3 pb-2" :aria-label="$t('Overview')">
-            <a href="#/" class="tab" :class="route.view === 'home' && 'tab-active'" :aria-current="route.view === 'home' && 'page'" x-text="$t('Upcoming')"></a>
-            <a href="#/lists" class="tab" :class="route.view === 'lists' && 'tab-active'" :aria-current="route.view === 'lists' && 'page'" x-text="$t('Lists')"></a>
-        </nav>
     </header>
 
     {{-- Account hints --}}
@@ -117,7 +111,8 @@
         @include('partials.announcement-banner')
     </div>
 
-    <main x-show="$store.sync.status !== 'broken'" class="mx-auto max-w-xl px-3 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))]">
+    {{-- Bottom padding: room for the "New task" button and the floating tab bar (--tab-bar-space, app.css) --}}
+    <main x-show="$store.sync.status !== 'broken'" class="mx-auto max-w-xl px-3 pt-4 pb-[calc(6rem+var(--tab-bar-space)+env(safe-area-inset-bottom))]">
         {{-- Upcoming: suggestions and all tasks by due date --}}
         <section x-show="route.view === 'home'" class="space-y-6">
             <template x-if="!lists.length">
@@ -492,17 +487,31 @@
         </section>
     </main>
 
-    {{-- New task --}}
+    {{-- Overview tabs, a floating bar at the bottom (same look as Shoppinglist, tab-bar.js): Upcoming and Lists. Hidden
+         while the on-screen keyboard is open (watchKeyboard). The "New task" button, toasts and the install hint sit above
+         it (--tab-bar-space); dialogs are in the top layer above it. --}}
+    <nav x-show="showTabBar" data-tab-bar class="tab-bar" :aria-label="$t('Overview')">
+        <a href="#/" @click.prevent="openTab('#/')" class="tab" :class="route.view === 'home' && 'tab-active'" :aria-current="route.view === 'home' && 'page'">
+            <svg viewBox="0 0 24 24" class="size-[1.375rem] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/></svg>
+            <span class="max-w-full truncate" x-text="$t('Upcoming')"></span>
+        </a>
+        <a href="#/lists" @click.prevent="openTab('#/lists')" class="tab" :class="route.view === 'lists' && 'tab-active'" :aria-current="route.view === 'lists' && 'page'">
+            <svg viewBox="0 0 24 24" class="size-[1.375rem] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2 2.3-2.2M4 18l1.2 1.2 2.3-2.2"/></svg>
+            <span class="max-w-full truncate" x-text="$t('Lists')"></span>
+        </a>
+    </nav>
+
+    {{-- New task (above the tab bar and the toasts) --}}
     <a x-show="['home', 'list'].includes(route.view) && lists.length" :href="`#/new/${route.view === 'list' ? route.id : ''}`"
-        class="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 grid size-14 place-items-center rounded-full bg-sky-700 text-white shadow-lg hover:bg-sky-800"
-        :class="($store.undo.toast || $store.notice.text) && 'bottom-[calc(5rem+env(safe-area-inset-bottom))]'"
+        class="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(1rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-20 grid size-14 place-items-center rounded-full bg-sky-700 text-white shadow-lg hover:bg-sky-800"
+        :class="($store.undo.toast || $store.notice.text) && 'bottom-[calc(5rem+var(--tab-bar-space)+env(safe-area-inset-bottom))]'"
         :aria-label="$t('New task')">
         <svg viewBox="0 0 24 24" class="size-7"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
     </a>
 
-    {{-- First visit: install hint for the current platform --}}
+    {{-- First visit: install hint for the current platform (above the tab bar) --}}
     <div x-show="$store.install.showHint && route.view === 'home' && !$store.undo.toast && !$store.notice.text" x-transition
-        class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-lg bg-stone-900 p-4 text-sm text-white shadow-lg">
+        class="fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-lg bg-stone-900 p-4 text-sm text-white shadow-lg">
         <p class="mb-1 font-semibold" x-text="$t('Install :app as an app')"></p>
         <p x-show="$store.install.prompt" x-text="$t('Works offline, starts from your home screen and can send push reminders.')"></p>
         <p x-show="!$store.install.prompt" x-text="$t($store.install.current.steps[0]) + ' ' + ($store.install.current.steps[1] ? $t($store.install.current.steps[1]) : '')"></p>
@@ -534,12 +543,12 @@
 
     {{-- Short notices (e.g. offline) --}}
     <div x-show="$store.notice.text" x-transition role="alert"
-        class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-xl rounded-lg bg-stone-900 px-4 py-3 text-sm text-white shadow-lg"
+        class="fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-50 mx-auto max-w-xl rounded-lg bg-stone-900 px-4 py-3 text-sm text-white shadow-lg"
         x-text="$store.notice.text" @click="$store.notice.text = null"></div>
 
     {{-- Undo (deletions, completions) --}}
     <div x-show="$store.undo.toast" x-transition role="status" aria-live="polite"
-        class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-lg bg-stone-900 px-4 py-3 text-sm text-white shadow-lg">
+        class="fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-lg bg-stone-900 px-4 py-3 text-sm text-white shadow-lg">
         <span class="min-w-0 flex-1 truncate" x-text="$store.undo.toast?.message"></span>
         <button type="button" class="shrink-0 font-semibold text-sky-300 uppercase" @click="$store.undo.undo()" x-text="$t('Undo')"></button>
     </div>
