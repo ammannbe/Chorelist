@@ -19,8 +19,10 @@ import {
     addDays, daysBetween, describeSchedule, formatDate, fromSchedule, MAX_DATES, missed, normalizeDates, nthLabel, occurrenceId, taskState, toSchedule, todayIn, upcoming, WEEKDAYS,
 } from './schedule.js';
 import { swipeRow } from './swipe.js';
+import { isTextEntry, keyboardOpen } from './tab-bar.js';
 import { TEMPLATES, templateTask } from './templates.js';
 import { createUndoStore } from './undo.js';
+import { serverReachable, updateNoticeVisible } from './update-notice.js';
 
 const RESYNC_INTERVAL = 30_000;
 const OWNER_KEY = 'chorelist.owner';
@@ -65,15 +67,37 @@ Alpine.store('install', createInstallStore());
 // News of the AccountManager: bell, #/news and banner (resources/js/announcements.js).
 Alpine.store('announcements', createAnnouncementsStore(api));
 Alpine.store('push', { supported: pushSupported(), permission: pushPermission(), subscribed: false, busy: false });
-// New app version ready (service worker waiting).
+// New app version ready (service worker waiting): a small notice above the tab bar, never in the way
+// (update-notice.js, same as Shoppinglist): hidden while the server is unreachable, "Later" hides it for this session (~12 h).
 Alpine.store('update', {
     apply: null,
+    // "Later" in this session (ms), not stored: a new app start shows it again.
+    dismissedAt: null,
+    // Current time for the snooze, moved on by a timer and on foreground.
+    now: Date.now(),
+    get visible() {
+        const sync = Alpine.store('sync');
+
+        return updateNoticeVisible({ ready: Boolean(this.apply), online: sync.online, status: sync.status, dismissedAt: this.dismissedAt, now: this.now });
+    },
+    later() {
+        this.dismissedAt = Date.now();
+        this.now = this.dismissedAt;
+    },
     async reload() {
+        // Applying reloads the app: only with the server reachable (offline it would start the old cache or fail).
+        const sync = Alpine.store('sync');
+        if (!serverReachable(sync.online && navigator.onLine, sync.status)) {
+            Alpine.store('notice').show(translate(Alpine.store('i18n').locale, 'This needs an internet connection.'));
+            return;
+        }
         // Deletions waiting for undo must not get lost.
         Alpine.store('undo').flush();
         await this.apply?.();
     },
 });
+setInterval(() => { Alpine.store('update').now = Date.now(); }, 10 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { Alpine.store('update').now = Date.now(); });
 
 // Short notice at the bottom, hides itself.
 Alpine.store('notice', {
@@ -212,8 +236,11 @@ Alpine.data('chorelist', () => ({
     // Hashes visited in this tab, to make "back" go up in the structure (goBack).
     navStack: [],
     navReplacing: false,
+    // On-screen keyboard open (focused text field on a touch device): the tab bar hides (watchKeyboard).
+    keyboardOpen: false,
 
     init() {
+        this.watchKeyboard();
         const layers = closeLayersOnBack({ menuOpen: () => this.menu !== null, closeMenu: () => { this.menu = null; } });
         this.$watch('menu', (menu) => (menu ? layers.opened() : layers.closed()));
         const parse = (event) => {
@@ -461,6 +488,47 @@ Alpine.data('chorelist', () => ({
             { label: this.$t('Edit'), icon: 'edit', run: () => { location.hash = `#/edit/${task.id}`; } },
             { label: this.$t('Delete'), icon: 'delete', danger: true, run: () => this.deleteTask(task) },
         ];
+    },
+
+    /** Overview pages with the floating tab bar (Upcoming, Lists). */
+    get showTabs() {
+        return ['home', 'lists'].includes(this.route.view);
+    },
+
+    /** The floating tab bar at the bottom: on the overview pages, hidden while the on-screen keyboard is open. */
+    get showTabBar() {
+        return this.showTabs && !this.keyboardOpen;
+    },
+
+    /**
+     * Watches the focus and the visual viewport: a focused text field on a touch device (or a visual viewport
+     * clearly lower than the window) means the on-screen keyboard is open (tab-bar.js `keyboardOpen`).
+     */
+    watchKeyboard() {
+        const coarse = window.matchMedia?.('(pointer: coarse)');
+        const update = () => {
+            this.keyboardOpen = keyboardOpen({
+                textFocused: isTextEntry(document.activeElement),
+                coarse: Boolean(coarse?.matches),
+                viewportHeight: window.visualViewport?.height ?? null,
+                windowHeight: window.innerHeight,
+            });
+        };
+        document.addEventListener('focusin', update);
+        // After focusout the focus may move to the next field: decide once it has moved.
+        document.addEventListener('focusout', () => setTimeout(update, 0));
+        window.visualViewport?.addEventListener('resize', update);
+        window.addEventListener('resize', update);
+    },
+
+    /**
+     * Tabs are siblings below Upcoming (#/): Lists is pushed from there, Upcoming goes back to it (goBack), so the
+     * system back gesture does not switch between the tabs; the current tab does nothing.
+     */
+    openTab(target) {
+        if ((location.hash || '#/') === target) return;
+        if (target === '#/') this.goBack('#/');
+        else location.hash = target;
     },
 
     /** Keeps navStack in step with the browser history (push, back, or replaced entry). */

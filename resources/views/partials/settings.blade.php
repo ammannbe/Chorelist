@@ -5,10 +5,10 @@
         <h2 class="mb-2 text-sm font-medium text-stone-600" x-text="$t('Account')"></h2>
         <p class="rounded-lg border border-stone-200 bg-white p-4">
             <span x-text="$t('Log in to sync your lists across devices and share them.')"></span>
-            <a href="/login" data-online class="font-medium underline" x-text="$t('Log in')"></a>
+            <a href="/login" data-online class="touch-target font-medium underline" x-text="$t('Log in')"></a>
             {{-- AUTH_LOCAL_REGISTRATION=false: the provider's signup or no link (App\Auth\Registration) --}}
             @if ($registerUrl = App\Auth\Registration::url())
-                · <a href="{{ $registerUrl }}" data-online class="font-medium underline" x-text="$t('Register')"></a>
+                · <a href="{{ $registerUrl }}" data-online class="touch-target font-medium underline" x-text="$t('Register')"></a>
             @endif
         </p>
     </div>
@@ -71,7 +71,7 @@
     </div>
 
     <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-stone-200 bg-white p-4">
-        <input type="checkbox" class="mt-1 size-4 accent-sky-700" :checked="$store.prefs.recommendations" @change="$store.prefs.set('recommendations', $event.target.checked)">
+        <input type="checkbox" class="mt-0.5 size-5 shrink-0 accent-sky-700" :checked="$store.prefs.recommendations" @change="$store.prefs.set('recommendations', $event.target.checked)">
         <span>
             <span class="block" x-text="$t('Suggestions for me')"></span>
             <span class="block text-sm text-stone-500" x-text="$t('Shows which tasks are worth doing next (urgent ones, and points to catch up). Only you see them.')"></span>
@@ -260,7 +260,7 @@
                     <span class="block" x-text="`${date(absence.starts_on)} – ${date(absence.ends_on)}`"></span>
                     <span class="block truncate text-sm text-stone-500" x-text="absence.is_own ? (absence.note ?? '') : memberName(absence.user_email)"></span>
                 </span>
-                <button type="button" x-show="absence.is_own" class="text-sm text-red-700 underline" @click="deleteAbsence(absence)" x-text="$t('Delete')"></button>
+                <button type="button" x-show="absence.is_own" class="min-h-11 shrink-0 text-sm text-red-700 underline" @click="deleteAbsence(absence)" x-text="$t('Delete')"></button>
             </li>
         </template>
     </ul>

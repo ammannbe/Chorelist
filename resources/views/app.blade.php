@@ -17,9 +17,9 @@
     App shell: cached by the service worker and used offline. It must not contain user data
     or server side translations, the UI translates itself ($t) and reads the local database.
 --}}
-<body class="min-h-dvh bg-stone-50 text-stone-900 antialiased" :class="$store.sync.online || 'is-offline'" x-data="chorelist" x-cloak>
+<body class="min-h-dvh bg-stone-50 text-stone-900 antialiased" :class="{ 'is-offline': !$store.sync.online, 'has-tab-bar': showTabBar }" x-data="chorelist" x-cloak>
     <header class="sticky top-0 z-10 border-b border-stone-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div class="mx-auto flex h-14 max-w-xl items-center gap-2 px-3">
+        <div class="mx-auto flex h-12 max-w-xl items-center gap-2 px-3">
             <a :href="backLink" @click.prevent="goBack()" x-show="!['home', 'lists', 'offline'].includes(route.view)" class="icon-button" :aria-label="$t('Back')">
                 <svg viewBox="0 0 24 24" class="size-6"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </a>
@@ -81,12 +81,6 @@
                 <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.3 4.3c.4-1.7 3-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.7-.4-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3"/></svg>
             </a>
         </div>
-
-        {{-- Overview tabs --}}
-        <nav x-show="['home', 'lists'].includes(route.view)" class="mx-auto flex max-w-xl gap-1 px-3 pb-2" :aria-label="$t('Overview')">
-            <a href="#/" class="tab" :class="route.view === 'home' && 'tab-active'" :aria-current="route.view === 'home' && 'page'" x-text="$t('Upcoming')"></a>
-            <a href="#/lists" class="tab" :class="route.view === 'lists' && 'tab-active'" :aria-current="route.view === 'lists' && 'page'" x-text="$t('Lists')"></a>
-        </nav>
     </header>
 
     {{-- Account hints --}}
@@ -94,30 +88,31 @@
         <div x-show="$store.sync.status === 'broken'" class="notice mt-3 space-y-2" role="alert">
             <p x-text="$t('The data on this device could not be opened.')"></p>
             <p x-text="$t('Resetting deletes it from this device. Synced lists come back from the server, changes that were not synced yet are lost.')"></p>
-            <button type="button" class="font-medium underline" @click="confirm($t('Reset the data on this device?')) && $store.sync.resetLocalData()" x-text="$t('Reset data on this device')"></button>
+            <button type="button" class="touch-target font-medium underline" @click="confirm($t('Reset the data on this device?')) && $store.sync.resetLocalData()" x-text="$t('Reset data on this device')"></button>
         </div>
         <p x-show="$store.sync.status === 'local'" class="notice mt-3">
             <span x-text="$t('Log in to sync your lists across devices and share them.')"></span>
-            <a href="/login" data-online class="font-medium underline" x-text="$t('Log in')"></a>
+            <a href="/login" data-online class="touch-target font-medium underline" x-text="$t('Log in')"></a>
             {{-- AUTH_LOCAL_REGISTRATION=false: the provider's signup or no link (App\Auth\Registration) --}}
             @if ($registerUrl = App\Auth\Registration::url())
-                · <a href="{{ $registerUrl }}" data-online class="font-medium underline" x-text="$t('Register')"></a>
+                · <a href="{{ $registerUrl }}" data-online class="touch-target font-medium underline" x-text="$t('Register')"></a>
             @endif
         </p>
         <p x-show="$store.sync.status === 'expired'" class="notice mt-3">
             <span x-text="$t('Your session has expired. Please log in again.')"></span>
-            <a href="/login" data-online class="font-medium underline" x-text="$t('Log in')"></a>
+            <a href="/login" data-online class="touch-target font-medium underline" x-text="$t('Log in')"></a>
         </p>
         <p x-show="$store.sync.status === 'blocked'" class="notice mt-3" role="alert" x-text="$store.sync.blocked"></p>
         <p x-show="$store.sync.status === 'unverified'" class="notice mt-3">
             <span x-text="$t('Please verify your email address to sync.')"></span>
-            <a href="/email/verify" data-online class="font-medium underline" x-text="$t('Resend Verification Email')"></a>
+            <a href="/email/verify" data-online class="touch-target font-medium underline" x-text="$t('Resend Verification Email')"></a>
         </p>
         @include('partials.oidc-nudge')
         @include('partials.announcement-banner')
     </div>
 
-    <main x-show="$store.sync.status !== 'broken'" class="mx-auto max-w-xl px-3 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))]">
+    {{-- Bottom padding: room for the "New task" button and the floating tab bar (--tab-bar-space, app.css) --}}
+    <main x-show="$store.sync.status !== 'broken'" class="mx-auto max-w-xl px-3 pt-4 pb-[calc(6rem+var(--tab-bar-space)+env(safe-area-inset-bottom))]">
         {{-- Upcoming: suggestions and all tasks by due date --}}
         {{-- Every view exists at once, but its rows are only built while it is shown (`x-if` on the route): `x-show` alone
              still builds and updates hidden rows (agenda, history, statistics), which made the start and every change slower. --}}
@@ -251,7 +246,7 @@
                     </div>
 
                     {{-- Filter by category (this device) --}}
-                    <div x-show="listCategories.length" class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="$t('Filter by category')">
+                    <div x-show="listCategories.length" class="flex flex-wrap items-center gap-2" role="group" :aria-label="$t('Filter by category')">
                         <button type="button" class="filter-chip" :class="!categoryFilter && 'filter-chip-active'" @click="setCategoryFilter('')" x-text="$t('All')"></button>
                         <template x-for="category in listCategories" :key="category">
                             <button type="button" class="filter-chip" :class="categoryFilter === category && 'filter-chip-active'" @click="setCategoryFilter(category)" x-text="category"></button>
@@ -364,17 +359,17 @@
                         <x-history-days list="task.task_list_id" task="task.id" />
                     </div>
 
-                    <div class="flex flex-wrap gap-x-5 gap-y-2 border-t border-stone-200 pt-4 text-sm">
-                        <a :href="`#/edit/${task.id}`" class="font-medium underline" x-text="$t('Edit')"></a>
+                    <div class="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-stone-200 pt-4 text-sm">
+                        <a :href="`#/edit/${task.id}`" class="touch-target font-medium underline" x-text="$t('Edit')"></a>
                         <template x-if="task.mode !== 'on_demand' && !task.archived">
                             <label class="flex items-center gap-2">
                                 <span x-text="$t('Pause until')"></span>
                                 <input type="date" class="rounded border border-stone-300 bg-white px-2 py-1" :min="addDays(today, 1)" :value="task.paused_until ?? ''" @change="pause(task, $event.target.value)">
-                                <button type="button" x-show="task.paused_until" class="underline" @click="pause(task, null)" x-text="$t('Resume')"></button>
+                                <button type="button" x-show="task.paused_until" class="touch-target underline" @click="pause(task, null)" x-text="$t('Resume')"></button>
                             </label>
                         </template>
-                        <button type="button" class="underline" @click="setArchived(task, !task.archived)" x-text="task.archived ? $t('Restore') : $t('Archive')"></button>
-                        <button type="button" class="text-red-700 underline" @click="deleteTask(task)" x-text="$t('Delete')"></button>
+                        <button type="button" class="touch-target underline" @click="setArchived(task, !task.archived)" x-text="task.archived ? $t('Restore') : $t('Archive')"></button>
+                        <button type="button" class="touch-target text-red-700 underline" @click="deleteTask(task)" x-text="$t('Delete')"></button>
                     </div>
                     <p x-show="task.creator_email" class="text-xs text-stone-500" x-text="task.creator_email === me ? $t('Created by you') : $t('Created by :name', { name: memberName(task.creator_email, task.task_list_id) })"></p>
                 </div>
@@ -402,8 +397,8 @@
                             </template>
                         </select>
                     </div>
-                    <label class="flex items-center gap-2 text-sm text-stone-600">
-                        <input type="checkbox" class="accent-sky-700" x-model="historyFilter.missed">
+                    <label class="flex min-h-11 items-center gap-2 text-sm text-stone-600">
+                        <input type="checkbox" class="size-5 shrink-0 accent-sky-700" x-model="historyFilter.missed">
                         <span x-text="$t('Show missed dates')"></span>
                     </label>
                     <x-history-days list="list.id" />
@@ -416,7 +411,7 @@
             <template x-if="list && route.view === 'stats'">
                 <div class="space-y-6">
                     <div x-show="list.ranking_enabled">
-                        <div class="mb-2 flex flex-wrap gap-1.5" role="group" :aria-label="$t('Period')">
+                        <div class="mb-2 flex flex-wrap gap-2" role="group" :aria-label="$t('Period')">
                             <template x-for="period in ['week', 'month', 'all']" :key="period">
                                 <button type="button" class="filter-chip" :class="statsPeriod === period && 'filter-chip-active'" @click="statsPeriod = period" x-text="periodLabel(period)"></button>
                             </template>
@@ -505,25 +500,39 @@
         </section>
     </main>
 
-    {{-- New task --}}
+    {{-- Overview tabs, a floating bar at the bottom (same look as Shoppinglist, tab-bar.js): Upcoming and Lists. Hidden
+         while the on-screen keyboard is open (watchKeyboard). The "New task" button, toasts and the install hint sit above
+         it (--tab-bar-space); dialogs are in the top layer above it. --}}
+    <nav x-show="showTabBar" data-tab-bar class="tab-bar" :aria-label="$t('Overview')">
+        <a href="#/" @click.prevent="openTab('#/')" class="tab" :class="route.view === 'home' && 'tab-active'" :aria-current="route.view === 'home' && 'page'">
+            <svg viewBox="0 0 24 24" class="size-[1.375rem] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/></svg>
+            <span class="max-w-full truncate" x-text="$t('Upcoming')"></span>
+        </a>
+        <a href="#/lists" @click.prevent="openTab('#/lists')" class="tab" :class="route.view === 'lists' && 'tab-active'" :aria-current="route.view === 'lists' && 'page'">
+            <svg viewBox="0 0 24 24" class="size-[1.375rem] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2 2.3-2.2M4 18l1.2 1.2 2.3-2.2"/></svg>
+            <span class="max-w-full truncate" x-text="$t('Lists')"></span>
+        </a>
+    </nav>
+
+    {{-- New task (above the tab bar and the toasts) --}}
     <a x-show="['home', 'list'].includes(route.view) && lists.length" :href="`#/new/${route.view === 'list' ? route.id : ''}`"
-        class="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 grid size-14 place-items-center rounded-full bg-sky-700 text-white shadow-lg hover:bg-sky-800"
-        :class="($store.undo.toast || $store.notice.text) && 'bottom-[calc(5rem+env(safe-area-inset-bottom))]'"
+        class="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(1rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-20 grid size-14 place-items-center rounded-full bg-sky-700 text-white shadow-lg hover:bg-sky-800"
+        :class="($store.undo.toast || $store.notice.text || $store.update.visible) && 'bottom-[calc(5rem+var(--tab-bar-space)+env(safe-area-inset-bottom))]'"
         :aria-label="$t('New task')">
         <svg viewBox="0 0 24 24" class="size-7"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
     </a>
 
-    {{-- First visit: install hint for the current platform --}}
-    <div x-show="$store.install.showHint && route.view === 'home' && !$store.undo.toast && !$store.notice.text" x-transition
-        class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-lg bg-stone-900 p-4 text-sm text-white shadow-lg">
+    {{-- First visit: install hint for the current platform (above the tab bar) --}}
+    <div x-show="$store.install.showHint && route.view === 'home' && !$store.undo.toast && !$store.notice.text && !$store.update.visible" x-transition
+        class="fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-lg bg-stone-900 p-4 text-sm text-white shadow-lg">
         <p class="mb-1 font-semibold" x-text="$t('Install :app as an app')"></p>
         <p x-show="$store.install.prompt" x-text="$t('Works offline, starts from your home screen and can send push reminders.')"></p>
         <p x-show="!$store.install.prompt" x-text="$t($store.install.current.steps[0]) + ' ' + ($store.install.current.steps[1] ? $t($store.install.current.steps[1]) : '')"></p>
         <p class="mt-2 text-xs text-stone-300" x-text="$t('You can find these instructions in the settings at any time.')"></p>
         <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button type="button" x-show="$store.install.prompt" class="rounded-lg bg-white px-3 py-1.5 font-medium text-stone-900" @click="$store.install.install()" x-text="$t('Install now')"></button>
-            <a href="#/install" class="font-medium underline" @click="$store.install.dismiss()" x-text="$t('Instructions')"></a>
-            <button type="button" class="ml-auto font-medium underline" @click="$store.install.dismiss()" x-text="$t('Got it')"></button>
+            <a href="#/install" class="touch-target font-medium underline" @click="$store.install.dismiss()" x-text="$t('Instructions')"></a>
+            <button type="button" class="touch-target ml-auto font-medium underline" @click="$store.install.dismiss()" x-text="$t('Got it')"></button>
         </div>
     </div>
 
@@ -538,23 +547,29 @@
         </template>
     </div>
 
-    {{-- New version available --}}
-    <div x-show="$store.update.apply && !$store.undo.toast" x-transition role="status" aria-live="polite"
-        class="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-lg bg-sky-800 px-4 py-3 text-sm text-white shadow-lg">
-        <span class="min-w-0 flex-1" x-text="$t('A new version is available.')"></span>
-        <button type="button" class="shrink-0 font-semibold underline" @click="$store.update.reload()" x-text="$t('Reload')"></button>
+    {{-- New version available (update-notice.js, same as Shoppinglist): a small pill above the tab bar, only while the
+         server is reachable (not offline, no sync error); "Later" hides it for this session (~12 h). Not while a toast
+         shows; the install hint waits while it shows. The wrapper lets taps through, only the pill takes them.
+         bg-sky-700 keeps its colour in dark mode (the palette swap turns sky-800 light). --}}
+    <div x-show="$store.update.visible && !$store.undo.toast && !$store.notice.text" x-transition.opacity
+        data-update-notice class="pointer-events-none fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl justify-center">
+        <div role="status" aria-live="polite" class="pointer-events-auto flex max-w-full items-center gap-1 rounded-full bg-sky-700 py-0.5 pr-1 pl-4 text-sm text-white shadow-lg">
+            <span class="min-w-0 truncate" x-text="$t('New version available')"></span>
+            <button type="button" class="min-h-11 shrink-0 rounded-full px-3 font-semibold underline" @click="$store.update.reload()" x-text="$t('Reload')"></button>
+            <button type="button" class="min-h-11 shrink-0 rounded-full px-3 text-white/80" @click="$store.update.later()" x-text="$t('Later')"></button>
+        </div>
     </div>
 
     {{-- Short notices (e.g. offline) --}}
     <div x-show="$store.notice.text" x-transition role="alert"
-        class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-xl rounded-lg bg-stone-900 px-4 py-3 text-sm text-white shadow-lg"
+        class="fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-50 mx-auto max-w-xl rounded-lg bg-stone-900 px-4 py-3 text-sm text-white shadow-lg"
         x-text="$store.notice.text" @click="$store.notice.text = null"></div>
 
     {{-- Undo (deletions, completions) --}}
     <div x-show="$store.undo.toast" x-transition role="status" aria-live="polite"
-        class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-lg bg-stone-900 px-4 py-3 text-sm text-white shadow-lg">
-        <span class="min-w-0 flex-1 truncate" x-text="$store.undo.toast?.message"></span>
-        <button type="button" class="shrink-0 font-semibold text-sky-300 uppercase" @click="$store.undo.undo()" x-text="$t('Undo')"></button>
+        class="fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-lg bg-stone-900 px-4 py-1 text-sm text-white shadow-lg">
+        <span class="min-w-0 flex-1 truncate py-2" x-text="$store.undo.toast?.message"></span>
+        <button type="button" class="-mx-1 min-h-11 shrink-0 px-1 font-semibold text-sky-300 uppercase" @click="$store.undo.undo()" x-text="$t('Undo')"></button>
     </div>
 </body>
 </html>

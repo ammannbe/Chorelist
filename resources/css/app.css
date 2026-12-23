@@ -54,7 +54,6 @@ html.row-held body {
 
 .dark .text-white,
 .dark .button,
-.dark .tab-active,
 .dark .filter-chip-active,
 .dark .bg-stone-900 {
     --color-white: #fff;
@@ -67,6 +66,46 @@ html.row-held body {
 
 [x-cloak] {
     display: none !important;
+}
+
+/* Every dialog (`.dialog`, look in the components layer below) is a modal in the middle of the viewport with visible
+   space above and below; tall content scrolls inside. The position is unlayered on purpose (as in Shoppinglist): a
+   `space-y-*` parent sets `margin-block` on its children and would beat a layered `margin: auto` (the dialog stuck to the
+   top like a sheet). Padding stays layered, so `p-0` still works. */
+.dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    max-height: calc(100dvh - 5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+/* Dark mode: the palette swap would turn the backdrop (stone-900) light. */
+.dark .dialog::backdrop {
+    background-color: rgb(0 0 0 / 0.6);
+}
+
+/* Space the floating tab bar takes at the bottom (`body.has-tab-bar`: Upcoming and Lists, keyboard closed): the page's
+   bottom padding, the "New task" button, toasts and the install hint add it, so the bar never covers them. Bar: 3.5rem
+   high, 0.5rem above the bottom edge (plus the safe area), 0.5rem gap above it. Same as Shoppinglist. */
+:root {
+    --tab-bar-space: 0px;
+}
+body.has-tab-bar {
+    --tab-bar-space: 4.5rem;
+}
+
+/* Number fields without the browser's up/down arrows (Firefox shows them always, WebKit on hover); the keyboard
+   (`inputmode`) and the arrow keys stay. Same as Shoppinglist. */
+input[type='number'] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    appearance: none;
+    margin: 0;
 }
 
 /* Links to server pages are unavailable offline. */
@@ -108,16 +147,32 @@ html.row-held body {
         @apply mb-1 block text-sm font-medium text-stone-600;
     }
 
+    /* Buttons: at least 44 px high (touch target); inline-flex so links and labels styled as buttons get it too. */
     .button {
-        @apply rounded-lg bg-sky-700 px-4 py-2 font-medium text-white hover:bg-sky-800 disabled:opacity-50;
+        @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2 font-medium text-white hover:bg-sky-800 disabled:opacity-50;
     }
 
     .button-secondary {
-        @apply rounded-lg border border-stone-300 bg-white px-4 py-2 font-medium hover:bg-stone-50 disabled:opacity-50;
+        @apply inline-flex min-h-11 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 font-medium hover:bg-stone-50 disabled:opacity-50;
     }
 
     .button-danger {
-        @apply rounded-lg bg-red-700 px-4 py-2 font-medium text-white hover:bg-red-800 disabled:opacity-50;
+        @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-red-700 px-4 py-2 font-medium text-white hover:bg-red-800 disabled:opacity-50;
+    }
+
+    /* Small text links and buttons inside text (e.g. "Edit", "Archive" of a task): a 44 px hit area around them
+       without changing the line height. */
+    .touch-target {
+        position: relative;
+    }
+    .touch-target::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: max(100%, 2.75rem);
+        height: max(100%, 2.75rem);
+        transform: translate(-50%, -50%);
     }
 
     /* Rows of "Manage account" in the settings (buttons, links and <summary>), dimmed offline. */
@@ -125,8 +180,9 @@ html.row-held body {
         @apply flex w-full items-center justify-between gap-3 p-4 text-left hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent;
     }
 
+    /* 44 px touch target (the icon stays small). */
     .icon-button {
-        @apply -m-1 grid size-10 shrink-0 place-items-center rounded-full text-stone-700 hover:bg-stone-100;
+        @apply -m-1 grid size-11 shrink-0 place-items-center rounded-full text-stone-700 hover:bg-stone-100;
     }
 
     .menu-item {
@@ -141,32 +197,68 @@ html.row-held body {
         @apply mx-3 grid size-6 shrink-0 place-items-center rounded-full border-2 border-stone-300 hover:border-sky-600;
     }
 
+    /* Floating tab bar at the bottom (Upcoming, Lists; app.blade.php `[data-tab-bar]`, same as Shoppinglist): a
+       translucent rounded bar, each tab an icon over a small label; the active one a tinted pill. z-[15]: above the page
+       and the sticky header (z-10), below the "New task" button (z-20), menus and toasts. Dark mode: the palette swap
+       turns white/stone/sky into the dark tints. */
+    .tab-bar {
+        @apply fixed inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-[15] mx-auto flex h-14 max-w-xl items-stretch gap-1 rounded-full border border-stone-200/80 bg-white/80 p-1 shadow-lg backdrop-blur-md;
+    }
     .tab {
-        @apply flex-1 rounded-lg px-3 py-1.5 text-center text-sm font-medium text-stone-600 hover:bg-stone-100;
+        @apply flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[0.6875rem] leading-none font-medium text-stone-600 hover:bg-stone-100/80;
     }
-
     .tab-active {
-        @apply bg-sky-700 text-white hover:bg-sky-700;
+        @apply bg-sky-100 text-sky-900 hover:bg-sky-100;
     }
 
-    .chip {
-        @apply rounded-full border border-stone-300 bg-white px-3 py-1.5 hover:bg-stone-50;
-    }
-
+    /* Pills (as Shoppinglist's `.pill`/`.chip`): the links of a list (`.chip`: history, statistics, share, collection
+       dates) and the filters (`.filter-chip`: categories, statistics period) are 36 px high (`--spacing` × 9) with a
+       44 px hit area by a pseudo element (no layout change; wrapped rows need a gap of at least 8 px, `gap-2`, so the
+       hit areas do not overlap). */
+    .chip,
     .filter-chip {
-        @apply rounded-full border border-stone-300 bg-white px-3 py-1 text-sm;
+        @apply relative inline-flex h-9 max-w-full shrink-0 items-center gap-1.5 rounded-full border border-stone-300 bg-white px-[calc(var(--spacing)*3.25)] text-sm whitespace-nowrap hover:bg-stone-50;
+    }
+    .chip::before,
+    .filter-chip::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: max(100%, 2.75rem);
+        height: 2.75rem;
+        transform: translate(-50%, -50%);
     }
 
     .filter-chip-active {
-        @apply border-sky-700 bg-sky-700 text-white;
+        @apply border-sky-700 bg-sky-700 text-white hover:bg-sky-700;
     }
 
     .check-done {
         @apply border-sky-600 bg-sky-600 text-white;
     }
 
-    /* Scrolls inside when the window is too low (suggestion lists then scroll with the content). */
+    /* Scrolls inside when the window is too low. Centered in the viewport by the unlayered `.dialog` rule at the top. */
     .dialog {
-        @apply m-auto max-h-[calc(100dvh-2rem)] w-[min(28rem,calc(100%-2rem))] overflow-y-auto overscroll-contain rounded-xl p-5 shadow-xl backdrop:bg-stone-900/40;
+        @apply w-[min(28rem,calc(100%-2rem))] overflow-y-auto overscroll-contain rounded-xl p-5 shadow-xl backdrop:bg-stone-900/40;
+    }
+
+    /* Footer of every dialog (same as Shoppinglist): the actions in one row, the secondary one (Cancel/Close) left, the
+       primary one right, equal height (44 px) and sharing the width; a single button takes the whole width. Only below
+       320 px they wrap (each full width). Further actions (Delete list, Leave list …) go into a text row above the
+       footer, never into it. */
+    .dialog-footer {
+        @apply flex items-stretch gap-2;
+    }
+    .dialog-footer :where(.button, .button-secondary, .button-danger) {
+        @apply min-h-11 min-w-0 flex-1 basis-0 text-center;
+    }
+    @media (width < 320px) {
+        .dialog-footer {
+            @apply flex-wrap;
+        }
+        .dialog-footer :where(.button, .button-secondary, .button-danger) {
+            @apply basis-full;
+        }
     }
 }
