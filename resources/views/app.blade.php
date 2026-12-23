@@ -504,13 +504,13 @@
     {{-- New task (above the tab bar and the toasts) --}}
     <a x-show="['home', 'list'].includes(route.view) && lists.length" :href="`#/new/${route.view === 'list' ? route.id : ''}`"
         class="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(1rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-20 grid size-14 place-items-center rounded-full bg-sky-700 text-white shadow-lg hover:bg-sky-800"
-        :class="($store.undo.toast || $store.notice.text) && 'bottom-[calc(5rem+var(--tab-bar-space)+env(safe-area-inset-bottom))]'"
+        :class="($store.undo.toast || $store.notice.text || $store.update.visible) && 'bottom-[calc(5rem+var(--tab-bar-space)+env(safe-area-inset-bottom))]'"
         :aria-label="$t('New task')">
         <svg viewBox="0 0 24 24" class="size-7"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
     </a>
 
     {{-- First visit: install hint for the current platform (above the tab bar) --}}
-    <div x-show="$store.install.showHint && route.view === 'home' && !$store.undo.toast && !$store.notice.text" x-transition
+    <div x-show="$store.install.showHint && route.view === 'home' && !$store.undo.toast && !$store.notice.text && !$store.update.visible" x-transition
         class="fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-lg bg-stone-900 p-4 text-sm text-white shadow-lg">
         <p class="mb-1 font-semibold" x-text="$t('Install :app as an app')"></p>
         <p x-show="$store.install.prompt" x-text="$t('Works offline, starts from your home screen and can send push reminders.')"></p>
@@ -534,11 +534,17 @@
         </template>
     </div>
 
-    {{-- New version available --}}
-    <div x-show="$store.update.apply && !$store.undo.toast" x-transition role="status" aria-live="polite"
-        class="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-lg bg-sky-800 px-4 py-3 text-sm text-white shadow-lg">
-        <span class="min-w-0 flex-1" x-text="$t('A new version is available.')"></span>
-        <button type="button" class="shrink-0 font-semibold underline" @click="$store.update.reload()" x-text="$t('Reload')"></button>
+    {{-- New version available (update-notice.js, same as Shoppinglist): a small pill above the tab bar, only while the
+         server is reachable (not offline, no sync error); "Later" hides it for this session (~12 h). Not while a toast
+         shows; the install hint waits while it shows. The wrapper lets taps through, only the pill takes them.
+         bg-sky-700 keeps its colour in dark mode (the palette swap turns sky-800 light). --}}
+    <div x-show="$store.update.visible && !$store.undo.toast && !$store.notice.text" x-transition.opacity
+        data-update-notice class="pointer-events-none fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl justify-center">
+        <div role="status" aria-live="polite" class="pointer-events-auto flex max-w-full items-center gap-1 rounded-full bg-sky-700 py-0.5 pr-1 pl-4 text-sm text-white shadow-lg">
+            <span class="min-w-0 truncate" x-text="$t('New version available')"></span>
+            <button type="button" class="min-h-11 shrink-0 rounded-full px-3 font-semibold underline" @click="$store.update.reload()" x-text="$t('Reload')"></button>
+            <button type="button" class="min-h-11 shrink-0 rounded-full px-3 text-white/80" @click="$store.update.later()" x-text="$t('Later')"></button>
+        </div>
     </div>
 
     {{-- Short notices (e.g. offline) --}}
