@@ -88,24 +88,24 @@
         <div x-show="$store.sync.status === 'broken'" class="notice mt-3 space-y-2" role="alert">
             <p x-text="$t('The data on this device could not be opened.')"></p>
             <p x-text="$t('Resetting deletes it from this device. Synced lists come back from the server, changes that were not synced yet are lost.')"></p>
-            <button type="button" class="font-medium underline" @click="confirm($t('Reset the data on this device?')) && $store.sync.resetLocalData()" x-text="$t('Reset data on this device')"></button>
+            <button type="button" class="touch-target font-medium underline" @click="confirm($t('Reset the data on this device?')) && $store.sync.resetLocalData()" x-text="$t('Reset data on this device')"></button>
         </div>
         <p x-show="$store.sync.status === 'local'" class="notice mt-3">
             <span x-text="$t('Log in to sync your lists across devices and share them.')"></span>
-            <a href="/login" data-online class="font-medium underline" x-text="$t('Log in')"></a>
+            <a href="/login" data-online class="touch-target font-medium underline" x-text="$t('Log in')"></a>
             {{-- AUTH_LOCAL_REGISTRATION=false: the provider's signup or no link (App\Auth\Registration) --}}
             @if ($registerUrl = App\Auth\Registration::url())
-                · <a href="{{ $registerUrl }}" data-online class="font-medium underline" x-text="$t('Register')"></a>
+                · <a href="{{ $registerUrl }}" data-online class="touch-target font-medium underline" x-text="$t('Register')"></a>
             @endif
         </p>
         <p x-show="$store.sync.status === 'expired'" class="notice mt-3">
             <span x-text="$t('Your session has expired. Please log in again.')"></span>
-            <a href="/login" data-online class="font-medium underline" x-text="$t('Log in')"></a>
+            <a href="/login" data-online class="touch-target font-medium underline" x-text="$t('Log in')"></a>
         </p>
         <p x-show="$store.sync.status === 'blocked'" class="notice mt-3" role="alert" x-text="$store.sync.blocked"></p>
         <p x-show="$store.sync.status === 'unverified'" class="notice mt-3">
             <span x-text="$t('Please verify your email address to sync.')"></span>
-            <a href="/email/verify" data-online class="font-medium underline" x-text="$t('Resend Verification Email')"></a>
+            <a href="/email/verify" data-online class="touch-target font-medium underline" x-text="$t('Resend Verification Email')"></a>
         </p>
         @include('partials.oidc-nudge')
         @include('partials.announcement-banner')
@@ -236,7 +236,7 @@
                     </div>
 
                     {{-- Filter by category (this device) --}}
-                    <div x-show="listCategories.length" class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="$t('Filter by category')">
+                    <div x-show="listCategories.length" class="flex flex-wrap items-center gap-2" role="group" :aria-label="$t('Filter by category')">
                         <button type="button" class="filter-chip" :class="!categoryFilter && 'filter-chip-active'" @click="setCategoryFilter('')" x-text="$t('All')"></button>
                         <template x-for="category in listCategories" :key="category">
                             <button type="button" class="filter-chip" :class="categoryFilter === category && 'filter-chip-active'" @click="setCategoryFilter(category)" x-text="category"></button>
@@ -346,17 +346,17 @@
                         <x-history-days list="task.task_list_id" task="task.id" />
                     </div>
 
-                    <div class="flex flex-wrap gap-x-5 gap-y-2 border-t border-stone-200 pt-4 text-sm">
-                        <a :href="`#/edit/${task.id}`" class="font-medium underline" x-text="$t('Edit')"></a>
+                    <div class="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-stone-200 pt-4 text-sm">
+                        <a :href="`#/edit/${task.id}`" class="touch-target font-medium underline" x-text="$t('Edit')"></a>
                         <template x-if="task.mode !== 'on_demand' && !task.archived">
                             <label class="flex items-center gap-2">
                                 <span x-text="$t('Pause until')"></span>
                                 <input type="date" class="rounded border border-stone-300 bg-white px-2 py-1" :min="addDays(today, 1)" :value="task.paused_until ?? ''" @change="pause(task, $event.target.value)">
-                                <button type="button" x-show="task.paused_until" class="underline" @click="pause(task, null)" x-text="$t('Resume')"></button>
+                                <button type="button" x-show="task.paused_until" class="touch-target underline" @click="pause(task, null)" x-text="$t('Resume')"></button>
                             </label>
                         </template>
-                        <button type="button" class="underline" @click="setArchived(task, !task.archived)" x-text="task.archived ? $t('Restore') : $t('Archive')"></button>
-                        <button type="button" class="text-red-700 underline" @click="deleteTask(task)" x-text="$t('Delete')"></button>
+                        <button type="button" class="touch-target underline" @click="setArchived(task, !task.archived)" x-text="task.archived ? $t('Restore') : $t('Archive')"></button>
+                        <button type="button" class="touch-target text-red-700 underline" @click="deleteTask(task)" x-text="$t('Delete')"></button>
                     </div>
                     <p x-show="task.creator_email" class="text-xs text-stone-500" x-text="task.creator_email === me ? $t('Created by you') : $t('Created by :name', { name: memberName(task.creator_email, task.task_list_id) })"></p>
                 </div>
@@ -384,8 +384,8 @@
                             </template>
                         </select>
                     </div>
-                    <label class="flex items-center gap-2 text-sm text-stone-600">
-                        <input type="checkbox" class="accent-sky-700" x-model="historyFilter.missed">
+                    <label class="flex min-h-11 items-center gap-2 text-sm text-stone-600">
+                        <input type="checkbox" class="size-5 shrink-0 accent-sky-700" x-model="historyFilter.missed">
                         <span x-text="$t('Show missed dates')"></span>
                     </label>
                     <x-history-days list="list.id" />
@@ -398,7 +398,7 @@
             <template x-if="list">
                 <div class="space-y-6">
                     <div x-show="list.ranking_enabled">
-                        <div class="mb-2 flex flex-wrap gap-1.5" role="group" :aria-label="$t('Period')">
+                        <div class="mb-2 flex flex-wrap gap-2" role="group" :aria-label="$t('Period')">
                             <template x-for="period in ['week', 'month', 'all']" :key="period">
                                 <button type="button" class="filter-chip" :class="statsPeriod === period && 'filter-chip-active'" @click="statsPeriod = period" x-text="periodLabel(period)"></button>
                             </template>
@@ -518,8 +518,8 @@
         <p class="mt-2 text-xs text-stone-300" x-text="$t('You can find these instructions in the settings at any time.')"></p>
         <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button type="button" x-show="$store.install.prompt" class="rounded-lg bg-white px-3 py-1.5 font-medium text-stone-900" @click="$store.install.install()" x-text="$t('Install now')"></button>
-            <a href="#/install" class="font-medium underline" @click="$store.install.dismiss()" x-text="$t('Instructions')"></a>
-            <button type="button" class="ml-auto font-medium underline" @click="$store.install.dismiss()" x-text="$t('Got it')"></button>
+            <a href="#/install" class="touch-target font-medium underline" @click="$store.install.dismiss()" x-text="$t('Instructions')"></a>
+            <button type="button" class="touch-target ml-auto font-medium underline" @click="$store.install.dismiss()" x-text="$t('Got it')"></button>
         </div>
     </div>
 
@@ -554,9 +554,9 @@
 
     {{-- Undo (deletions, completions) --}}
     <div x-show="$store.undo.toast" x-transition role="status" aria-live="polite"
-        class="fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-lg bg-stone-900 px-4 py-3 text-sm text-white shadow-lg">
-        <span class="min-w-0 flex-1 truncate" x-text="$store.undo.toast?.message"></span>
-        <button type="button" class="shrink-0 font-semibold text-sky-300 uppercase" @click="$store.undo.undo()" x-text="$t('Undo')"></button>
+        class="fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-lg bg-stone-900 px-4 py-1 text-sm text-white shadow-lg">
+        <span class="min-w-0 flex-1 truncate py-2" x-text="$store.undo.toast?.message"></span>
+        <button type="button" class="-mx-1 min-h-11 shrink-0 px-1 font-semibold text-sky-300 uppercase" @click="$store.undo.undo()" x-text="$t('Undo')"></button>
     </div>
 </body>
 </html>

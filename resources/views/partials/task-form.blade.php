@@ -152,7 +152,7 @@
             {{-- Reminders --}}
             <fieldset x-show="form.repeat !== 'on_demand'">
                 <legend class="label" x-text="$t('Remind me')"></legend>
-                <div class="flex flex-wrap gap-1.5">
+                <div class="flex flex-wrap gap-2">
                     {{-- Days before the (last) due day; with a window its first day replaces the chip of the same day. --}}
                     <template x-for="option in [
                         ...[{ days: 1, label: $t('1 day before') }, { days: 2, label: $t('2 days before') }, { days: 7, label: $t('1 week before') }]

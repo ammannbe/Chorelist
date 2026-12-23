@@ -10,8 +10,8 @@
                             <x-icon-picker model="listDialog.icon" />
                             <input x-model="listDialog.name" class="field min-w-0 flex-1" required maxlength="255" :aria-label="$t('Name')">
                         </div>
-                        <label class="flex items-center gap-3">
-                            <input type="checkbox" class="size-4 accent-sky-700" x-model="listDialog.ranking_enabled">
+                        <label class="flex min-h-11 items-center gap-3">
+                            <input type="checkbox" class="size-5 shrink-0 accent-sky-700" x-model="listDialog.ranking_enabled">
                             <span x-text="$t('Points ranking')"></span>
                         </label>
                         <label x-show="listDialog.ranking_enabled" class="block">
@@ -26,7 +26,7 @@
                 </template>
                 <p x-show="dialogList.is_owner === false" class="text-sm text-stone-600" x-text="$t('Shared by :name. Name and ranking are set by the owner.', { name: memberName(dialogList.owner_email, dialogList.id) })"></p>
                 <label class="flex items-start gap-3">
-                    <input type="checkbox" class="mt-1 size-4 accent-sky-700" x-model="listDialog.muted">
+                    <input type="checkbox" class="mt-0.5 size-5 shrink-0 accent-sky-700" x-model="listDialog.muted">
                     <span>
                         <span class="block" x-text="$t('Mute')"></span>
                         <span class="block text-sm text-stone-500" x-text="$t('No notifications from this list (only for you).')"></span>
@@ -50,7 +50,7 @@
                             </span>
                             <span x-show="member.email === dialogList.owner_email" class="text-xs text-stone-500" x-text="$t('Owner')"></span>
                             <span x-show="member.direct === false" class="text-xs text-stone-500" x-text="`🏠 ${$t('Household')}`"></span>
-                            <button type="button" x-show="dialogList.is_owner && member.email !== dialogList.owner_email && member.direct !== false" class="text-sm text-red-700 underline" @click="removeMember(member.email)" :disabled="busy" x-text="$t('Remove')"></button>
+                            <button type="button" x-show="dialogList.is_owner && member.email !== dialogList.owner_email && member.direct !== false" class="min-h-11 shrink-0 text-sm text-red-700 underline" @click="removeMember(member.email)" :disabled="busy" x-text="$t('Remove')"></button>
                         </li>
                     </template>
                 </ul>
@@ -65,15 +65,15 @@
                         <div class="space-y-2">
                             <h4 class="text-sm font-medium text-stone-600" x-text="`🏠 ${$t('Share with household')}`"></h4>
                             <template x-for="household in myHouseholds" :key="household.id">
-                                <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-stone-200 px-3 py-2">
-                                    <input type="checkbox" class="size-4 accent-sky-700" :checked="isSharedWith(dialogList, household)" :disabled="busy"
+                                <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-stone-200 px-3 py-2">
+                                    <input type="checkbox" class="size-5 shrink-0 accent-sky-700" :checked="isSharedWith(dialogList, household)" :disabled="busy"
                                         @click.prevent="toggleHousehold(household)">
                                     <span class="min-w-0 flex-1 truncate" x-text="household.name"></span>
                                 </label>
                             </template>
                             <p class="text-xs text-stone-500">
                                 <span x-text="myHouseholds.length ? $t('All members of the household see the list, also the ones joining later.') : $t('No household yet.')"></span>
-                                <a href="/households" data-online class="underline" x-text="$t('Manage households')"></a>
+                                <a href="/households" data-online class="touch-target underline" x-text="$t('Manage households')"></a>
                             </p>
                         </div>
                         <form @submit.prevent="share()" class="flex gap-2">
@@ -92,7 +92,7 @@
                                     <p class="text-xs text-stone-500" x-text="$t('Valid for 7 days. Whoever opens it while logged in joins the list.')"></p>
                                 </div>
                             </template>
-                            <button type="button" class="text-xs text-stone-500 underline" @click="revokeInviteLinks()" :disabled="busy" x-text="$t('Revoke all invitation links')"></button>
+                            <button type="button" class="min-h-11 text-xs text-stone-500 underline" @click="revokeInviteLinks()" :disabled="busy" x-text="$t('Revoke all invitation links')"></button>
                         </div>
                     </div>
                 </template>
@@ -103,8 +103,8 @@
             </div>
 
             <div x-show="listDialog.mode === 'edit'" class="flex justify-start border-t border-stone-200 pt-4 text-sm">
-                <button type="button" x-show="dialogList.is_owner !== false" class="text-red-700 underline" @click="deleteList(dialogList.id)" x-text="$t('Delete list')"></button>
-                <button type="button" x-show="dialogList.is_owner === false && !householdOf(dialogList)" class="text-red-700 underline" @click="leaveList(dialogList.id)" x-text="$t('Leave list')"></button>
+                <button type="button" x-show="dialogList.is_owner !== false" class="min-h-11 text-red-700 underline" @click="deleteList(dialogList.id)" x-text="$t('Delete list')"></button>
+                <button type="button" x-show="dialogList.is_owner === false && !householdOf(dialogList)" class="min-h-11 text-red-700 underline" @click="leaveList(dialogList.id)" x-text="$t('Leave list')"></button>
                 <p x-show="dialogList.is_owner === false && householdOf(dialogList)" class="text-stone-500"
                     x-text="$t('You see this list through the household “:household”. To leave it, leave the household.', { household: householdOf(dialogList)?.name ?? '' })"></p>
             </div>
@@ -152,7 +152,7 @@
                 <input x-model="completeDialog.note" class="field w-full" maxlength="255">
             </label>
             <label x-show="!completeDialog.extraOnly && completeDialog.task.mode !== 'on_demand'" class="flex items-start gap-3">
-                <input type="checkbox" class="mt-1 size-4 accent-sky-700" x-model="completeDialog.extra">
+                <input type="checkbox" class="mt-0.5 size-5 shrink-0 accent-sky-700" x-model="completeDialog.extra">
                 <span>
                     <span class="block" x-text="$t('Once more (extra)')"></span>
                     <span class="block text-sm text-stone-500" x-text="$t('Done in addition to the plan: the next date stays.')"></span>
@@ -221,15 +221,15 @@
                 <div class="mb-1 flex items-center justify-between">
                     <span class="label !mb-0" x-text="$t('Tasks (:count)', { count: templateDialog.selected.length })"></span>
                     <span class="space-x-3 text-sm">
-                        <button type="button" class="underline" @click="selectTemplateTasks()" x-text="$t('Select all')"></button>
-                        <button type="button" class="underline" @click="selectTemplateTasks(false)" x-text="$t('Select none')"></button>
+                        <button type="button" class="touch-target underline" @click="selectTemplateTasks()" x-text="$t('Select all')"></button>
+                        <button type="button" class="touch-target underline" @click="selectTemplateTasks(false)" x-text="$t('Select none')"></button>
                     </span>
                 </div>
                 <ul class="divide-y divide-stone-200 rounded-lg border border-stone-200">
                     <template x-for="task in dialogTemplate.tasks" :key="task.title">
                         <li>
-                            <label class="flex items-center gap-3 px-3 py-2">
-                                <input type="checkbox" class="size-4 shrink-0 accent-sky-700" :checked="templateDialog.selected.includes(task.title)" @change="toggleTemplateTask(task.title)">
+                            <label class="flex min-h-11 items-center gap-3 px-3 py-2">
+                                <input type="checkbox" class="size-5 shrink-0 accent-sky-700" :checked="templateDialog.selected.includes(task.title)" @change="toggleTemplateTask(task.title)">
                                 <span class="w-6 shrink-0 text-center text-lg" aria-hidden="true" x-text="task.icon"></span>
                                 <span class="min-w-0 flex-1">
                                     <span class="block truncate" x-text="task.title"></span>
@@ -264,15 +264,15 @@
 
             <template x-if="wasteDialog.rows.length">
                 <div class="space-y-3">
-                    <label class="flex items-center gap-3">
-                        <input type="checkbox" class="size-4 accent-sky-700" x-model="wasteDialog.futureOnly">
+                    <label class="flex min-h-11 items-center gap-3">
+                        <input type="checkbox" class="size-5 shrink-0 accent-sky-700" x-model="wasteDialog.futureOnly">
                         <span x-text="$t('Only future dates')"></span>
                     </label>
                     <ul class="divide-y divide-stone-200 rounded-lg border border-stone-200">
                         <template x-for="row in wasteDialog.rows" :key="row.key">
                             <li class="space-y-2 px-3 py-3" :class="!row.selected && 'opacity-60'">
                                 <div class="flex items-center gap-2">
-                                    <input type="checkbox" class="size-4 shrink-0 accent-sky-700" x-model="row.selected" :aria-label="$t('Import')">
+                                    <input type="checkbox" class="size-5 shrink-0 accent-sky-700" x-model="row.selected" :aria-label="$t('Import')">
                                     <x-icon-picker model="row.icon" />
                                     <input x-model="row.title" class="field min-w-0 flex-1" maxlength="255" :required="row.selected" :aria-label="$t('Title')">
                                 </div>

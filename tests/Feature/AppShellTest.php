@@ -29,6 +29,25 @@ class AppShellTest extends TestCase
         $this->assertStringNotContainsString('bottom-[calc(0.75rem+env(safe-area-inset-bottom))]', $html);
     }
 
+    public function test_touch_targets_are_at_least_44_px(): void
+    {
+        $html = $this->get('/')->getContent();
+        $css = file_get_contents(resource_path('css/app.css'));
+
+        // Buttons, icon buttons and the 36 px pills with a 44 px hit area (app.css).
+        $this->assertMatchesRegularExpression('/\.button \{\s*@apply inline-flex min-h-11/', $css);
+        $this->assertStringContainsString('@apply -m-1 grid size-11', $css);
+        $this->assertStringContainsString('.touch-target::before', $css);
+        $this->assertStringContainsString('.filter-chip::before', $css);
+        // Wrapped pill rows keep 8 px between them, so the hit areas do not overlap.
+        $this->assertStringContainsString('class="flex flex-wrap items-center gap-2" role="group" :aria-label="$t(\'Filter by category\')"', $html);
+        $this->assertStringContainsString('class="mb-2 flex flex-wrap gap-2" role="group" :aria-label="$t(\'Period\')"', $html);
+        $this->assertStringNotContainsString('flex-wrap items-center gap-1.5', $html);
+        // Small text actions of a task and the undo button.
+        $this->assertStringContainsString('class="touch-target text-red-700 underline" @click="deleteTask(task)"', $html);
+        $this->assertStringContainsString('class="-mx-1 min-h-11 shrink-0 px-1 font-semibold text-sky-300 uppercase"', $html);
+    }
+
     public function test_the_update_notice_can_be_postponed_and_does_not_block(): void
     {
         $html = $this->get('/')->getContent();

@@ -78,6 +78,19 @@ body.has-tab-bar {
     --tab-bar-space: 4.5rem;
 }
 
+/* Number fields without the browser's up/down arrows (Firefox shows them always, WebKit on hover); the keyboard
+   (`inputmode`) and the arrow keys stay. Same as Shoppinglist. */
+input[type='number'] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    appearance: none;
+    margin: 0;
+}
+
 /* Links to server pages are unavailable offline. */
 .is-offline a[data-online] {
     opacity: 0.5;
@@ -117,16 +130,32 @@ body.has-tab-bar {
         @apply mb-1 block text-sm font-medium text-stone-600;
     }
 
+    /* Buttons: at least 44 px high (touch target); inline-flex so links and labels styled as buttons get it too. */
     .button {
-        @apply rounded-lg bg-sky-700 px-4 py-2 font-medium text-white hover:bg-sky-800 disabled:opacity-50;
+        @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2 font-medium text-white hover:bg-sky-800 disabled:opacity-50;
     }
 
     .button-secondary {
-        @apply rounded-lg border border-stone-300 bg-white px-4 py-2 font-medium hover:bg-stone-50 disabled:opacity-50;
+        @apply inline-flex min-h-11 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 font-medium hover:bg-stone-50 disabled:opacity-50;
     }
 
     .button-danger {
-        @apply rounded-lg bg-red-700 px-4 py-2 font-medium text-white hover:bg-red-800 disabled:opacity-50;
+        @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-red-700 px-4 py-2 font-medium text-white hover:bg-red-800 disabled:opacity-50;
+    }
+
+    /* Small text links and buttons inside text (e.g. "Edit", "Archive" of a task): a 44 px hit area around them
+       without changing the line height. */
+    .touch-target {
+        position: relative;
+    }
+    .touch-target::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: max(100%, 2.75rem);
+        height: max(100%, 2.75rem);
+        transform: translate(-50%, -50%);
     }
 
     /* Rows of "Manage account" in the settings (buttons, links and <summary>), dimmed offline. */
@@ -134,8 +163,9 @@ body.has-tab-bar {
         @apply flex w-full items-center justify-between gap-3 p-4 text-left hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent;
     }
 
+    /* 44 px touch target (the icon stays small). */
     .icon-button {
-        @apply -m-1 grid size-10 shrink-0 place-items-center rounded-full text-stone-700 hover:bg-stone-100;
+        @apply -m-1 grid size-11 shrink-0 place-items-center rounded-full text-stone-700 hover:bg-stone-100;
     }
 
     .menu-item {
@@ -164,16 +194,27 @@ body.has-tab-bar {
         @apply bg-sky-100 text-sky-900 hover:bg-sky-100;
     }
 
-    .chip {
-        @apply rounded-full border border-stone-300 bg-white px-3 py-1.5 hover:bg-stone-50;
-    }
-
+    /* Pills (as Shoppinglist's `.pill`/`.chip`): the links of a list (`.chip`: history, statistics, share, collection
+       dates) and the filters (`.filter-chip`: categories, statistics period) are 36 px high (`--spacing` × 9) with a
+       44 px hit area by a pseudo element (no layout change; wrapped rows need a gap of at least 8 px, `gap-2`, so the
+       hit areas do not overlap). */
+    .chip,
     .filter-chip {
-        @apply rounded-full border border-stone-300 bg-white px-3 py-1 text-sm;
+        @apply relative inline-flex h-9 max-w-full shrink-0 items-center gap-1.5 rounded-full border border-stone-300 bg-white px-[calc(var(--spacing)*3.25)] text-sm whitespace-nowrap hover:bg-stone-50;
+    }
+    .chip::before,
+    .filter-chip::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: max(100%, 2.75rem);
+        height: 2.75rem;
+        transform: translate(-50%, -50%);
     }
 
     .filter-chip-active {
-        @apply border-sky-700 bg-sky-700 text-white;
+        @apply border-sky-700 bg-sky-700 text-white hover:bg-sky-700;
     }
 
     .check-done {
