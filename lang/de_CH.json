@@ -867,5 +867,8 @@
     "Show all lists": "Alle Listen anzeigen",
     "More": "Mehr",
     "Actions for :name": "Aktionen für :name",
-    "Last 90 days: :done done, :missed missed": "Letzte 90 Tage: :done erledigt, :missed verpasst"
+    "Last 90 days: :done done, :missed missed": "Letzte 90 Tage: :done erledigt, :missed verpasst",
+    "No collection dates in the next 90 days.": "Keine Abfuhrtermine in den nächsten 90 Tagen.",
+    "Import the collection calendar of your municipality, or add a task on specific dates.": "Importiere den Abfuhrkalender deiner Gemeinde oder erfasse eine Aufgabe an bestimmten Daten.",
+    "Collections": "Abfuhr"
 }

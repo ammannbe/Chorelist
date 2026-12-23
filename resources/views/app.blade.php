@@ -509,6 +509,40 @@
             </template>
         </section>
 
+        {{-- Collection dates tab («Abfuhrtermine», #/collection, #/collection/<id>): the next dates (90 days) of the tasks on
+             specific dates (mode `dates`, e.g. imported waste calendars), by day; import a calendar file below --}}
+        <section x-show="route.view === 'collection'">
+            <template x-if="route.view === 'collection' && (list || !route.id)">
+                <div class="space-y-4">
+                    <template x-for="day in collectionDays" :key="day.day">
+                        <div>
+                            <h2 class="mb-2 text-sm font-medium" :class="day.day === today ? 'text-amber-700' : 'text-stone-600'" x-text="collectionDayLabel(day.day)"></h2>
+                            <ul class="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white">
+                                <template x-for="each in day.tasks" :key="each.id">
+                                    <li>
+                                        <a :href="`#/task/${each.id}`" class="flex min-h-11 items-center gap-3 px-4 py-3">
+                                            <span class="w-7 shrink-0 text-center text-xl" aria-hidden="true" x-text="each.icon || '♻️'"></span>
+                                            <span class="min-w-0 flex-1">
+                                                <span class="block truncate font-medium" x-text="each.title"></span>
+                                                <span x-show="!list" class="block truncate text-xs text-stone-500" x-text="listById(each.task_list_id)?.name ?? ''"></span>
+                                            </span>
+                                        </a>
+                                    </li>
+                                </template>
+                            </ul>
+                        </div>
+                    </template>
+                    <div x-show="!collectionDays.length" class="space-y-2 py-6 text-center text-stone-500">
+                        <p x-text="$t('No collection dates in the next 90 days.')"></p>
+                        <p class="text-sm" x-text="$t('Import the collection calendar of your municipality, or add a task on specific dates.')"></p>
+                    </div>
+                    <div class="flex justify-center pt-2">
+                        <button type="button" class="button-secondary" @click="openWasteDialog(list?.id ?? null)" x-text="`♻️ ${$t('Import collection dates')}`"></button>
+                    </div>
+                </div>
+            </template>
+        </section>
+
         @include('partials.settings')
         @include('partials.news')
 
@@ -530,7 +564,7 @@
     </main>
 
     {{-- Tabs, a floating bar at the bottom (same look as Shoppinglist, tab-bar.js, navigation.js): Tasks («Alle Aufgaben»
-         or one list), History and Statistics; the list chosen in the switcher goes along. Tasks is the root entry, the other
+         or one list), History, Statistics and Collection dates («Abfuhrtermine»); the list chosen in the switcher goes along. Tasks is the root entry, the other
          tabs sit one history entry above it (navigation.js `tabStep`). Hidden while the on-screen keyboard is open
          (watchKeyboard). The "New task" button, toasts and the install hint sit above it (--tab-bar-space); dialogs are in
          the top layer above it. --}}
@@ -546,6 +580,13 @@
         <a :href="tabLink('stats')" @click.prevent="openTab('stats')" class="tab" :class="tab === 'stats' && 'tab-active'" :aria-current="tab === 'stats' && 'page'">
             <svg viewBox="0 0 24 24" class="size-[1.375rem] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg>
             <span class="max-w-full truncate" x-text="$t('Statistics')"></span>
+        </a>
+        {{-- «Abfuhrtermine» does not fit below 380 px (4 tabs): «Abfuhr» there, the full name for screen readers --}}
+        <a :href="tabLink('collection')" @click.prevent="openTab('collection')" class="tab" :class="tab === 'collection' && 'tab-active'" :aria-current="tab === 'collection' && 'page'"
+            :aria-label="$t('Collection dates')">
+            <svg viewBox="0 0 24 24" class="size-[1.375rem] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>
+            <span class="max-w-full truncate min-[380px]:hidden" aria-hidden="true" x-text="$t('Collections')"></span>
+            <span class="hidden max-w-full truncate min-[380px]:block" aria-hidden="true" x-text="$t('Collection dates')"></span>
         </a>
     </nav>
 

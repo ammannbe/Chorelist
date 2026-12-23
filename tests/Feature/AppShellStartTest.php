@@ -17,7 +17,7 @@ class AppShellStartTest extends TestCase
         // Views with rows are only built while shown; `list` (the list chosen in the switcher) is set in every tab.
         foreach (["route.view === 'home'", "route.view === 'lists'", "list && route.view === 'list'",
             "route.view === 'history' && (list || !route.id)", "route.view === 'stats' && !route.id", "list && route.view === 'stats'",
-            'showTabs && lists.length', 'showTabs && route.id && !list'] as $condition) {
+            "route.view === 'collection' && (list || !route.id)", 'showTabs && lists.length', 'showTabs && route.id && !list'] as $condition) {
             $this->assertStringContainsString("<template x-if=\"{$condition}\">", $html);
         }
         $this->assertStringNotContainsString('<template x-if="list">', $html);

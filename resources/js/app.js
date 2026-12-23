@@ -35,6 +35,8 @@ const CATEGORY_FILTER_KEY = 'chorelist.category-filter';
 const NEW_TASK_LIST_KEY = 'chorelist.new-task-list';
 // Days back the history shows missed occurrences.
 const MISSED_DAYS = 60;
+// Days ahead the collection dates tab shows.
+const COLLECTION_DAYS = 90;
 // Emojis offered for lists and tasks (any other can be typed).
 const ICONS = ['🏠', '🛁', '🚽', '🧹', '🧽', '🧺', '👕', '🍽️', '🧊', '🗑️', '♻️', '📦', '🪴', '🌱', '🐈', '🐕', '🛒', '🍳', '🪟', '🛏️', '🚗', '🚲', '💡', '🔧', '📬', '💸', '🧴', '🪣', '🌿', '❄️'];
 
@@ -778,9 +780,10 @@ Alpine.data('chorelist', () => ({
 
     // ---- collection dates (waste calendars, resources/js/ical-import.js)
 
-    openWasteDialog(listId) {
+    /** `listId` null («Abfuhrtermine» of all lists): the dialog asks for the list (with more than one). */
+    openWasteDialog(listId = null) {
         this.$refs.listDialog?.close();
-        this.wasteDialog = { listId, error: null, skipped: 0, futureOnly: true, rows: [] };
+        this.wasteDialog = { listId: listId ?? this.newTaskList(), pickList: !listId && this.lists.length > 1, error: null, skipped: 0, futureOnly: true, rows: [] };
         this.$nextTick(() => this.$refs.wasteDialog.showModal());
     },
     /** Tasks of the list on specific dates: the dates of a calendar may be added to them. */
@@ -817,6 +820,13 @@ Alpine.data('chorelist', () => ({
         } catch (error) {
             console.error(error);
             dialog.error = this.$t('The file could not be read.');
+        }
+    },
+    /** Another list chosen in the dialog: rows go to its task with the same title, else a new one. */
+    retargetWaste() {
+        const targets = this.wasteTargets;
+        for (const row of this.wasteDialog?.rows ?? []) {
+            row.target = targets.find((task) => task.title.trim().toLowerCase() === row.title.trim().toLowerCase())?.id ?? 'new';
         }
     },
     /** Dates of a row that are imported (only future ones if chosen). */
@@ -861,7 +871,8 @@ Alpine.data('chorelist', () => ({
             added++;
         }
         this.$refs.wasteDialog.close();
-        this.openOverview(tabHash('tasks', dialog.listId));
+        // «Abfuhrtermine» shows them already, otherwise the list's tasks.
+        if (this.tab !== 'collection') this.openOverview(tabHash('tasks', dialog.listId));
         Alpine.store('notice').show([
             added ? (added === 1 ? this.$t('1 task added.') : this.$t(':count tasks added.', { count: added })) : null,
             updated ? (updated === 1 ? this.$t('1 task updated.') : this.$t(':count tasks updated.', { count: updated })) : null,
@@ -1447,6 +1458,32 @@ Alpine.data('chorelist', () => ({
 
         return colors[Math.max(0, members.indexOf(email)) % colors.length];
     },
+    // ---- collection dates tab (#/collection): the next dates of the tasks on specific dates (mode `dates`)
+
+    /** Next collection dates of the shown scope within COLLECTION_DAYS, by day: [{ day, tasks }]. */
+    get collectionDays() {
+        const until = addDays(this.today, COLLECTION_DAYS);
+        const days = new Map();
+        for (const task of this.scopeTasks) {
+            if (task.mode !== 'dates' || task.archived) continue;
+            for (const day of task.dates ?? []) {
+                if (day < this.today || day > until) continue;
+                if (!days.has(day)) days.set(day, []);
+                days.get(day).push(task);
+            }
+        }
+
+        return [...days.entries()].sort(([a], [b]) => a.localeCompare(b))
+            .map(([day, tasks]) => ({ day, tasks: tasks.sort((a, b) => a.title.localeCompare(b.title)) }));
+    },
+    /** Heading of a collection day: today, tomorrow or the weekday with the date. */
+    collectionDayLabel(day) {
+        if (day === this.today) return this.$t('Today');
+        if (day === addDays(this.today, 1)) return this.$t('Tomorrow');
+
+        return this.date(day, { weekday: 'long', day: 'numeric', month: 'long' });
+    },
+
     /** Line of a list in the statistics of all lists: done and missed in the last 90 days. */
     listSummary(list) {
         const from = addDays(this.today, -90);

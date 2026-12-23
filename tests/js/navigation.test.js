@@ -15,8 +15,9 @@ describe('routes and tabs', () => {
         expect(tabOf('list')).toBe('tasks');
         expect(tabOf('history')).toBe('history');
         expect(tabOf('stats')).toBe('stats');
+        expect(tabOf('collection')).toBe('collection');
         for (const view of ['lists', 'task', 'new', 'edit', 'settings', 'news', 'offline']) expect(tabOf(view)).toBeNull();
-        expect(TABS.map((tab) => tab.tab)).toEqual(['tasks', 'history', 'stats']);
+        expect(TABS.map((tab) => tab.tab)).toEqual(['tasks', 'history', 'stats', 'collection']);
     });
 
     it('builds the hash of a tab for all lists or one list', () => {
@@ -26,6 +27,8 @@ describe('routes and tabs', () => {
         expect(tabHash('history', null)).toBe('#/history');
         expect(tabHash('history', 'abc')).toBe('#/history/abc');
         expect(tabHash('stats', 'abc')).toBe('#/stats/abc');
+        expect(tabHash('collection')).toBe('#/collection');
+        expect(tabHash('collection', 'abc')).toBe('#/collection/abc');
         expect(isTabHash('#/stats')).toBe(true);
         expect(isTabHash('#/lists')).toBe(false);
         expect(isTabHash('#/task/abc')).toBe(false);
@@ -38,6 +41,7 @@ describe('routes and tabs', () => {
         expect(redirectedHash('#/lists')).toBeNull();
         expect(redirectedHash('#/list/abc')).toBeNull();
         expect(redirectedHash('#/history/abc')).toBeNull();
+        expect(redirectedHash('#/collection')).toBeNull();
         expect(redirectedHash('#/task/abc')).toBeNull();
         expect(redirectedHash('#/settings')).toBeNull();
         expect(redirectedHash('')).toBeNull();
@@ -58,6 +62,7 @@ describe('tabStep', () => {
 
     it('replaces between the other tabs', () => {
         expect(tabStep({ current: '#/history', previous: '#/', tab: 'stats' })).toEqual({ action: 'replace', hash: '#/stats' });
+        expect(tabStep({ current: '#/stats/abc', previous: '#/list/abc', tab: 'collection', id: 'abc' })).toEqual({ action: 'replace', hash: '#/collection/abc' });
     });
 
     it('goes back to the tasks entry below, then replaces it when another list is chosen now', () => {

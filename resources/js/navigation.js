@@ -1,6 +1,7 @@
 // Tabs, routes and the "up" structure of the app shell (pure, used by app.js, tested in tests/js/navigation.test.js).
 //
-// The floating tab bar has the tabs Tasks («Aufgaben»), History and Statistics. Every tab shows one view at a
+// The floating tab bar has the tabs Tasks («Aufgaben»), History, Statistics and Collection dates («Abfuhrtermine»,
+// the upcoming dates of the tasks on specific dates, e.g. imported waste calendars). Every tab shows one view at a
 // time, chosen with the list switcher on top (like Shoppinglist's «Alle Listen»): all lists (`ALL`, the landing
 // view) or one list, e.g. «Alle Aufgaben» #/ or one list #/list/<id>; History #/history or #/history/<id>.
 // The chosen list is carried over when switching tabs (it is part of the hash, nothing is stored).
@@ -18,13 +19,14 @@ export const TABS = [
     { tab: 'tasks', label: 'Tasks', all: '#/', one: '#/list/' },
     { tab: 'history', label: 'History', all: '#/history', one: '#/history/' },
     { tab: 'stats', label: 'Statistics', all: '#/stats', one: '#/stats/' },
+    { tab: 'collection', label: 'Collection dates', all: '#/collection', one: '#/collection/' },
 ];
 
 // Route view => tab (the tasks of all lists are the view `home`, one list `list`).
-const TAB_VIEWS = { home: 'tasks', list: 'tasks', history: 'history', stats: 'stats' };
+const TAB_VIEWS = { home: 'tasks', list: 'tasks', history: 'history', stats: 'stats', collection: 'collection' };
 
 // Every view of the app shell; other hashes go to the tasks (redirectedHash).
-export const VIEWS = ['home', 'list', 'history', 'stats', 'lists', 'task', 'new', 'edit', 'settings', 'notifications', 'absences', 'install', 'news', 'offline', 'invite-invalid'];
+export const VIEWS = ['home', 'list', 'history', 'stats', 'collection', 'lists', 'task', 'new', 'edit', 'settings', 'notifications', 'absences', 'install', 'news', 'offline', 'invite-invalid'];
 
 /** Route of a hash: `{ view, id }` (`#/` = home, `#/list/<id>`, `#/history`, `#/task/<id>` …). */
 export function routeOf(hash) {
@@ -33,7 +35,7 @@ export function routeOf(hash) {
     return { view: view || 'home', id: id || null };
 }
 
-/** Tab of a route view (`tasks`, `history`, `stats`), null for the other pages (they get a back button). */
+/** Tab of a route view (`tasks`, `history`, `stats`, `collection`), null for the other pages (they get a back button). */
 export function tabOf(view) {
     return TAB_VIEWS[view] ?? null;
 }
