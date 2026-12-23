@@ -119,97 +119,107 @@
 
     <main x-show="$store.sync.status !== 'broken'" class="mx-auto max-w-xl px-3 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))]">
         {{-- Upcoming: suggestions and all tasks by due date --}}
-        <section x-show="route.view === 'home'" class="space-y-6">
-            <template x-if="!lists.length">
-                <div class="space-y-3 py-6 text-center">
-                    <p class="text-lg font-semibold" x-text="$t('Welcome to :app!')"></p>
-                    <p class="text-stone-600" x-text="$t('Create a list for your household, add the chores and share the list with your flatmates or family.')"></p>
-                    <div class="flex flex-wrap justify-center gap-2">
-                        <a href="#/lists" class="button inline-block" x-text="$t('Create a list')"></a>
-                        <button type="button" class="button-secondary" @click="openTemplateDialog()" x-text="`📋 ${$t('Import from a template')}`"></button>
-                    </div>
-                </div>
-            </template>
-
-            {{-- Personal suggestions, only shown to the user --}}
-            <div x-show="suggestions.length" class="rounded-xl border border-sky-200 bg-sky-50 p-4">
-                <h2 class="mb-2 flex items-center gap-2 font-semibold text-sky-900">
-                    <span aria-hidden="true">✨</span>
-                    <span x-text="$t('For you')"></span>
-                </h2>
-                <ul class="space-y-2">
-                    <template x-for="suggestion in suggestions" :key="suggestion.task.id">
-                        <li class="flex items-center gap-3">
-                            <button type="button" class="check !m-0 bg-white" @click="check(suggestion.task)" :aria-label="$t('Mark “:task” as done', { task: suggestion.task.title })">
-                                <svg viewBox="0 0 24 24" class="size-4 text-stone-300" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                            </button>
-                            <a :href="`#/task/${suggestion.task.id}`" class="min-w-0 flex-1">
-                                <span class="block text-sm" x-text="suggestionText(suggestion)"></span>
-                                <span class="block text-xs" :class="dueClass(suggestion.state)" x-text="`${dueLabel(suggestion.task, suggestion.state)} · ${suggestion.list.name}`"></span>
-                            </a>
-                        </li>
+        {{-- Every view exists at once, but its rows are only built while it is shown (`x-if` on the route): `x-show` alone
+             still builds and updates hidden rows (agenda, history, statistics), which made the start and every change slower. --}}
+        <section x-show="route.view === 'home'">
+            <template x-if="route.view === 'home'">
+                <div class="space-y-6">
+                    <template x-if="!lists.length">
+                        <div class="space-y-3 py-6 text-center">
+                            <p class="text-lg font-semibold" x-text="$t('Welcome to :app!')"></p>
+                            <p class="text-stone-600" x-text="$t('Create a list for your household, add the chores and share the list with your flatmates or family.')"></p>
+                            <div class="flex flex-wrap justify-center gap-2">
+                                <a href="#/lists" class="button inline-block" x-text="$t('Create a list')"></a>
+                                <button type="button" class="button-secondary" @click="openTemplateDialog()" x-text="`📋 ${$t('Import from a template')}`"></button>
+                            </div>
+                        </div>
                     </template>
-                </ul>
-            </div>
 
-            <template x-for="group in agenda.filter((group) => group.key !== 'later' || showLater)" :key="group.key">
-                <div>
-                    <h2 class="mb-2 text-sm font-medium" :class="group.key === 'overdue' ? 'text-red-700' : 'text-stone-600'"
-                        x-text="`${group.label} (${group.entries.length})`"></h2>
-                    <ul class="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white">
-                        <template x-for="entry in group.entries" :key="entry.task.id">
-                            <x-task-row show-list />
-                        </template>
-                    </ul>
+                    {{-- Personal suggestions, only shown to the user --}}
+                    <div x-show="suggestions.length" class="rounded-xl border border-sky-200 bg-sky-50 p-4">
+                        <h2 class="mb-2 flex items-center gap-2 font-semibold text-sky-900">
+                            <span aria-hidden="true">✨</span>
+                            <span x-text="$t('For you')"></span>
+                        </h2>
+                        <ul class="space-y-2">
+                            <template x-for="suggestion in suggestions" :key="suggestion.task.id">
+                                <li class="flex items-center gap-3">
+                                    <button type="button" class="check !m-0 bg-white" @click="check(suggestion.task)" :aria-label="$t('Mark “:task” as done', { task: suggestion.task.title })">
+                                        <svg viewBox="0 0 24 24" class="size-4 text-stone-300" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                    </button>
+                                    <a :href="`#/task/${suggestion.task.id}`" class="min-w-0 flex-1">
+                                        <span class="block text-sm" x-text="suggestionText(suggestion)"></span>
+                                        <span class="block text-xs" :class="dueClass(suggestion.state)" x-text="`${dueLabel(suggestion.task, suggestion.state)} · ${suggestion.list.name}`"></span>
+                                    </a>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+
+                    <template x-for="group in agenda.filter((group) => group.key !== 'later' || showLater)" :key="group.key">
+                        <div>
+                            <h2 class="mb-2 text-sm font-medium" :class="group.key === 'overdue' ? 'text-red-700' : 'text-stone-600'"
+                                x-text="`${group.label} (${group.entries.length})`"></h2>
+                            <ul class="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white">
+                                <template x-for="entry in group.entries" :key="entry.task.id">
+                                    <x-task-row show-list />
+                                </template>
+                            </ul>
+                        </div>
+                    </template>
+                    <button type="button" x-show="agenda.some((group) => group.key === 'later')" class="text-sm font-medium text-stone-600 underline"
+                        @click="showLater = !showLater" x-text="showLater ? $t('Hide later tasks') : $t('Show later tasks (:count)', { count: agenda.find((group) => group.key === 'later')?.entries.length ?? 0 })"></button>
+                    <p x-show="lists.length && !agenda.length" class="py-8 text-center text-stone-500" x-text="$t('No tasks yet.')"></p>
                 </div>
             </template>
-            <button type="button" x-show="agenda.some((group) => group.key === 'later')" class="text-sm font-medium text-stone-600 underline"
-                @click="showLater = !showLater" x-text="showLater ? $t('Hide later tasks') : $t('Show later tasks (:count)', { count: agenda.find((group) => group.key === 'later')?.entries.length ?? 0 })"></button>
-            <p x-show="lists.length && !agenda.length" class="py-8 text-center text-stone-500" x-text="$t('No tasks yet.')"></p>
         </section>
 
         {{-- Lists --}}
         <section x-show="route.view === 'lists'">
-            <form @submit.prevent="createList()" class="mb-4 flex gap-2">
-                <input x-model="newListName" class="field min-w-0 flex-1" :placeholder="$t('New list, e.g. Household')" :aria-label="$t('New list')" enterkeyhint="done" maxlength="255">
-                <button class="button shrink-0" x-text="$t('Add')"></button>
-            </form>
-            <button type="button" class="mb-4 -mt-2 text-sm font-medium text-stone-600 underline" @click="openTemplateDialog()" x-text="`📋 ${$t('Import from a template')}`"></button>
+            <template x-if="route.view === 'lists'">
+                <div>
+                    <form @submit.prevent="createList()" class="mb-4 flex gap-2">
+                        <input x-model="newListName" class="field min-w-0 flex-1" :placeholder="$t('New list, e.g. Household')" :aria-label="$t('New list')" enterkeyhint="done" maxlength="255">
+                        <button class="button shrink-0" x-text="$t('Add')"></button>
+                    </form>
+                    <button type="button" class="mb-4 -mt-2 text-sm font-medium text-stone-600 underline" @click="openTemplateDialog()" x-text="`📋 ${$t('Import from a template')}`"></button>
 
-            <p x-show="!lists.length" class="py-8 text-center text-stone-500" x-text="$t('No lists yet.')"></p>
+                    <p x-show="!lists.length" class="py-8 text-center text-stone-500" x-text="$t('No lists yet.')"></p>
 
-            <x-sort-select x-show="lists.length > 1" value="$store.prefs.list_sort" change="$store.prefs.set('list_sort', $event.target.value)" />
+                    <x-sort-select x-show="lists.length > 1" value="$store.prefs.list_sort" change="$store.prefs.set('list_sort', $event.target.value)" />
 
-            {{-- Hold a row and move it (touch) or drag it (mouse) to change the order. --}}
-            <ul x-show="lists.length" class="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white" @row-move="moveRow('lists', $event.detail)">
-                <template x-for="item in lists" :key="item.id">
-                    <x-swipe-row actions="listActions(item)" x-bind:data-sort-id="item.id">
-                        <a :href="`#/list/${item.id}`" class="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 pointer-coarse:pr-4 pointer-fine:pr-3" draggable="false">
-                            <span class="w-7 shrink-0 text-center text-xl" aria-hidden="true" x-text="item.icon || '📋'"></span>
-                            <span class="min-w-0 flex-1">
-                                <span class="block truncate font-medium" x-text="item.name"></span>
-                                <span x-show="item.members?.length > 1" class="block truncate text-xs text-stone-500"
-                                    x-text="item.members.filter((m) => m.email !== me).map((m) => m.name || m.email).join(', ')"></span>
-                            </span>
-                            <span x-show="item.muted" class="text-stone-400" :title="$t('Muted')" aria-hidden="true">🔕</span>
-                            <span x-show="overdueCount(item.id)" class="rounded-full bg-red-100 px-2 py-0.5 text-sm tabular-nums text-red-800" :title="$t('Overdue')" x-text="overdueCount(item.id)"></span>
-                            <span class="rounded-full bg-stone-100 px-2 py-0.5 text-sm tabular-nums text-stone-600" :title="$t('Due today')" x-text="dueCount(item.id)"></span>
-                        </a>
-                    </x-swipe-row>
-                </template>
-            </ul>
+                    {{-- Hold a row and move it (touch) or drag it (mouse) to change the order. --}}
+                    <ul x-show="lists.length" class="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white" @row-move="moveRow('lists', $event.detail)">
+                        <template x-for="item in lists" :key="item.id">
+                            <x-swipe-row actions="listActions(item)" x-bind:data-sort-id="item.id">
+                                <a :href="`#/list/${item.id}`" class="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 pointer-coarse:pr-4 pointer-fine:pr-3" draggable="false">
+                                    <span class="w-7 shrink-0 text-center text-xl" aria-hidden="true" x-text="item.icon || '📋'"></span>
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block truncate font-medium" x-text="item.name"></span>
+                                        <span x-show="item.members?.length > 1" class="block truncate text-xs text-stone-500"
+                                            x-text="item.members.filter((m) => m.email !== me).map((m) => m.name || m.email).join(', ')"></span>
+                                    </span>
+                                    <span x-show="item.muted" class="text-stone-400" :title="$t('Muted')" aria-hidden="true">🔕</span>
+                                    <span x-show="overdueCount(item.id)" class="rounded-full bg-red-100 px-2 py-0.5 text-sm tabular-nums text-red-800" :title="$t('Overdue')" x-text="overdueCount(item.id)"></span>
+                                    <span class="rounded-full bg-stone-100 px-2 py-0.5 text-sm tabular-nums text-stone-600" :title="$t('Due today')" x-text="dueCount(item.id)"></span>
+                                </a>
+                            </x-swipe-row>
+                        </template>
+                    </ul>
+                </div>
+            </template>
         </section>
 
-        {{-- One list --}}
+        {{-- One list (`list` is also set on its history and statistics, which must not build it) --}}
         <section x-show="route.view === 'list'">
-            <template x-if="!list">
+            <template x-if="!list && route.view === 'list'">
                 <p class="py-8 text-center text-stone-500">
                     <span x-text="$t('This list does not exist (anymore).')"></span>
                     <a href="#/lists" class="underline" x-text="$t('Back')"></a>
                 </p>
             </template>
 
-            <template x-if="list">
+            <template x-if="list && route.view === 'list'">
                 <div class="space-y-6">
                     {{-- Ranking --}}
                     <template x-if="list.ranking_enabled && list.members.length">
@@ -269,14 +279,17 @@
                     <div x-show="archivedTasks.length">
                         <button type="button" class="mb-2 text-sm font-medium text-stone-600" @click="showArchived = !showArchived"
                             x-text="`${$t('Archived')} (${archivedTasks.length}) ${showArchived ? '▾' : '▸'}`"></button>
-                        <ul x-show="showArchived" class="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white text-stone-500">
-                            <template x-for="task in archivedTasks" :key="task.id">
-                                <li class="flex items-center gap-3 px-4 py-3">
-                                    <a :href="`#/task/${task.id}`" class="min-w-0 flex-1 truncate" x-text="`${task.icon ?? ''} ${task.title}`"></a>
-                                    <button type="button" class="text-sm underline" @click="setArchived(task, false)" x-text="$t('Restore')"></button>
-                                </li>
-                            </template>
-                        </ul>
+                        {{-- Built only while expanded (archived tasks pile up) --}}
+                        <template x-if="showArchived">
+                            <ul class="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white text-stone-500">
+                                <template x-for="task in archivedTasks" :key="task.id">
+                                    <li class="flex items-center gap-3 px-4 py-3">
+                                        <a :href="`#/task/${task.id}`" class="min-w-0 flex-1 truncate" x-text="`${task.icon ?? ''} ${task.title}`"></a>
+                                        <button type="button" class="text-sm underline" @click="setArchived(task, false)" x-text="$t('Restore')"></button>
+                                    </li>
+                                </template>
+                            </ul>
+                        </template>
                     </div>
                 </div>
             </template>
@@ -373,7 +386,7 @@
 
         {{-- History of a list --}}
         <section x-show="route.view === 'history'" class="space-y-4">
-            <template x-if="list">
+            <template x-if="list && route.view === 'history'">
                 <div class="space-y-4">
                     <div class="flex flex-wrap gap-2">
                         <select class="field min-w-0 flex-1" x-model="historyFilter.member" :aria-label="$t('Member')">
@@ -400,7 +413,7 @@
 
         {{-- Statistics of a list --}}
         <section x-show="route.view === 'stats'">
-            <template x-if="list">
+            <template x-if="list && route.view === 'stats'">
                 <div class="space-y-6">
                     <div x-show="list.ranking_enabled">
                         <div class="mb-2 flex flex-wrap gap-1.5" role="group" :aria-label="$t('Period')">
