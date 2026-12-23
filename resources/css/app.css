@@ -68,6 +68,23 @@ html.row-held body {
     display: none !important;
 }
 
+/* Every dialog (`.dialog`, look in the components layer below) is a modal in the middle of the viewport with visible
+   space above and below; tall content scrolls inside. The position is unlayered on purpose (as in Shoppinglist): a
+   `space-y-*` parent sets `margin-block` on its children and would beat a layered `margin: auto` (the dialog stuck to the
+   top like a sheet). Padding stays layered, so `p-0` still works. */
+.dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    max-height: calc(100dvh - 5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+/* Dark mode: the palette swap would turn the backdrop (stone-900) light. */
+.dark .dialog::backdrop {
+    background-color: rgb(0 0 0 / 0.6);
+}
+
 /* Space the floating tab bar takes at the bottom (`body.has-tab-bar`: Upcoming and Lists, keyboard closed): the page's
    bottom padding, the "New task" button, toasts and the install hint add it, so the bar never covers them. Bar: 3.5rem
    high, 0.5rem above the bottom edge (plus the safe area), 0.5rem gap above it. Same as Shoppinglist. */
@@ -221,8 +238,27 @@ input[type='number']::-webkit-outer-spin-button {
         @apply border-sky-600 bg-sky-600 text-white;
     }
 
-    /* Scrolls inside when the window is too low (suggestion lists then scroll with the content). */
+    /* Scrolls inside when the window is too low. Centered in the viewport by the unlayered `.dialog` rule at the top. */
     .dialog {
-        @apply m-auto max-h-[calc(100dvh-2rem)] w-[min(28rem,calc(100%-2rem))] overflow-y-auto overscroll-contain rounded-xl p-5 shadow-xl backdrop:bg-stone-900/40;
+        @apply w-[min(28rem,calc(100%-2rem))] overflow-y-auto overscroll-contain rounded-xl p-5 shadow-xl backdrop:bg-stone-900/40;
+    }
+
+    /* Footer of every dialog (same as Shoppinglist): the actions in one row, the secondary one (Cancel/Close) left, the
+       primary one right, equal height (44 px) and sharing the width; a single button takes the whole width. Only below
+       320 px they wrap (each full width). Further actions (Delete list, Leave list …) go into a text row above the
+       footer, never into it. */
+    .dialog-footer {
+        @apply flex items-stretch gap-2;
+    }
+    .dialog-footer :where(.button, .button-secondary, .button-danger) {
+        @apply min-h-11 min-w-0 flex-1 basis-0 text-center;
+    }
+    @media (width < 320px) {
+        .dialog-footer {
+            @apply flex-wrap;
+        }
+        .dialog-footer :where(.button, .button-secondary, .button-danger) {
+            @apply basis-full;
+        }
     }
 }

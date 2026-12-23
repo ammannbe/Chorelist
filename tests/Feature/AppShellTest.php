@@ -48,6 +48,24 @@ class AppShellTest extends TestCase
         $this->assertStringContainsString('class="-mx-1 min-h-11 shrink-0 px-1 font-semibold text-sky-300 uppercase"', $html);
     }
 
+    public function test_dialogs_have_a_close_button_and_the_same_footer(): void
+    {
+        $html = $this->get('/')->getContent();
+
+        // <x-dialog-header>: list (edit, share), ask, complete, postpone, template and waste dialogs.
+        $this->assertSame(7, substr_count($html, ':title="$t(\'Close\')">✕</button>'));
+        // Every footer: the dialogs above and the three account dialogs; the secondary button left, the primary right.
+        $this->assertSame(10, substr_count($html, 'class="dialog-footer"'));
+        $this->assertStringNotContainsString('flex justify-end gap-2', $html);
+        // Delete/leave list is a text row above the footer, not below it.
+        $listDialog = strpos($html, 'x-ref="listDialog"');
+        $this->assertLessThan(
+            strpos($html, 'class="dialog-footer"', $listDialog),
+            strpos($html, '@click="deleteList(dialogList.id)"', $listDialog),
+        );
+        $this->assertStringContainsString('.dark .dialog::backdrop', file_get_contents(resource_path('css/app.css')));
+    }
+
     public function test_the_update_notice_can_be_postponed_and_does_not_block(): void
     {
         $html = $this->get('/')->getContent();

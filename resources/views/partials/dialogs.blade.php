@@ -3,7 +3,7 @@
     <template x-if="listDialog && dialogList">
         <div class="space-y-5">
             <form x-show="listDialog.mode === 'edit'" @submit.prevent="saveList()" class="space-y-4">
-                <h2 class="text-lg font-semibold" x-text="$t('Edit list')"></h2>
+                <x-dialog-header close="$refs.listDialog.close()" x-text="$t('Edit list')" />
                 <template x-if="dialogList.is_owner !== false">
                     <div class="space-y-4">
                         <div class="flex gap-2">
@@ -32,7 +32,14 @@
                         <span class="block text-sm text-stone-500" x-text="$t('No notifications from this list (only for you).')"></span>
                     </span>
                 </label>
-                <div class="flex justify-end gap-2">
+                {{-- Further actions: a text row above the footer --}}
+                <div class="text-sm">
+                    <button type="button" x-show="dialogList.is_owner !== false" class="min-h-11 text-red-700 underline" @click="deleteList(dialogList.id)" x-text="$t('Delete list')"></button>
+                    <button type="button" x-show="dialogList.is_owner === false && !householdOf(dialogList)" class="min-h-11 text-red-700 underline" @click="leaveList(dialogList.id)" x-text="$t('Leave list')"></button>
+                    <p x-show="dialogList.is_owner === false && householdOf(dialogList)" class="text-stone-500"
+                        x-text="$t('You see this list through the household “:household”. To leave it, leave the household.', { household: householdOf(dialogList)?.name ?? '' })"></p>
+                </div>
+                <div class="dialog-footer">
                     <button type="button" class="button-secondary" @click="$refs.listDialog.close()" x-text="$t('Cancel')"></button>
                     <button class="button" x-text="$t('Save')"></button>
                 </div>
@@ -40,7 +47,7 @@
 
             {{-- Members (sharing needs a connection) --}}
             <div x-show="listDialog.mode === 'share' && loggedIn" class="space-y-3">
-                <h2 class="text-lg font-semibold" x-text="dialogList.is_owner ? $t('Share list') : $t('Members')"></h2>
+                <x-dialog-header close="$refs.listDialog.close()" x-text="dialogList.is_owner ? $t('Share list') : $t('Members')" />
                 <ul class="divide-y divide-stone-200 rounded-lg border border-stone-200">
                     <template x-for="member in dialogList.members" :key="member.email">
                         <li class="flex items-center justify-between gap-2 px-3 py-2">
@@ -97,17 +104,11 @@
                     </div>
                 </template>
                 <p x-show="shareError" class="text-sm text-red-700" x-text="shareError"></p>
-                <div class="flex justify-end">
+                <div class="dialog-footer">
                     <button type="button" class="button-secondary" @click="$refs.listDialog.close()" x-text="$t('Close')"></button>
                 </div>
             </div>
 
-            <div x-show="listDialog.mode === 'edit'" class="flex justify-start border-t border-stone-200 pt-4 text-sm">
-                <button type="button" x-show="dialogList.is_owner !== false" class="min-h-11 text-red-700 underline" @click="deleteList(dialogList.id)" x-text="$t('Delete list')"></button>
-                <button type="button" x-show="dialogList.is_owner === false && !householdOf(dialogList)" class="min-h-11 text-red-700 underline" @click="leaveList(dialogList.id)" x-text="$t('Leave list')"></button>
-                <p x-show="dialogList.is_owner === false && householdOf(dialogList)" class="text-stone-500"
-                    x-text="$t('You see this list through the household “:household”. To leave it, leave the household.', { household: householdOf(dialogList)?.name ?? '' })"></p>
-            </div>
         </div>
     </template>
 </dialog>
@@ -116,7 +117,7 @@
 <dialog x-ref="askDialog" class="dialog" @close="askDialog = null">
     <template x-if="askDialog">
         <div class="space-y-4">
-            <h2 class="text-lg font-semibold" x-text="askDialog.task.title"></h2>
+            <x-dialog-header close="$refs.askDialog.close()" x-text="askDialog.task.title" />
             <p x-show="askDialog.state.start" x-text="$t('This task is only due on :date.', { date: date(askDialog.state.start, { weekday: 'long', day: 'numeric', month: 'long' }) })"></p>
             <p x-show="!askDialog.state.start" x-text="$t('This task has no more dates.')"></p>
             <div class="space-y-2">
@@ -124,7 +125,9 @@
                     x-text="$t('Done in advance (for :date)', { date: date(askDialog.state.start) })"></button>
                 <button type="button" class="button-secondary w-full" @click="completeExtra()"
                     x-text="listById(askDialog.task.task_list_id)?.ranking_enabled ? $t('Done once more (+:points extra)', { points: askDialog.task.points }) : $t('Done once more')"></button>
-                <button type="button" class="w-full py-2 text-sm underline" @click="$refs.askDialog.close()" x-text="$t('Cancel')"></button>
+            </div>
+            <div class="dialog-footer">
+                <button type="button" class="button-secondary" @click="$refs.askDialog.close()" x-text="$t('Cancel')"></button>
             </div>
         </div>
     </template>
@@ -134,7 +137,7 @@
 <dialog x-ref="completeDialog" class="dialog" @close="completeDialog = null">
     <template x-if="completeDialog">
         <form @submit.prevent="saveComplete()" class="space-y-4">
-            <h2 class="text-lg font-semibold" x-text="$t('“:task” done', { task: completeDialog.task.title })"></h2>
+            <x-dialog-header close="$refs.completeDialog.close()" x-text="$t('“:task” done', { task: completeDialog.task.title })" />
             <label x-show="membersOf(completeDialog.task.task_list_id).length > 1" class="block">
                 <span class="label" x-text="$t('By')"></span>
                 <select x-model="completeDialog.email" class="field w-full">
@@ -158,7 +161,7 @@
                     <span class="block text-sm text-stone-500" x-text="$t('Done in addition to the plan: the next date stays.')"></span>
                 </span>
             </label>
-            <div class="flex justify-end gap-2 pt-2">
+            <div class="dialog-footer">
                 <button type="button" class="button-secondary" @click="$refs.completeDialog.close()" x-text="$t('Cancel')"></button>
                 <button class="button" x-text="$t('Save')"></button>
             </div>
@@ -170,14 +173,14 @@
 <dialog x-ref="postponeDialog" class="dialog" @close="postponeDialog = null">
     <template x-if="postponeDialog">
         <form @submit.prevent="savePostpone()" class="space-y-4">
-            <h2 class="text-lg font-semibold" x-text="$t('Postpone “:task”', { task: postponeDialog.task.title })"></h2>
+            <x-dialog-header close="$refs.postponeDialog.close()" x-text="$t('Postpone “:task”', { task: postponeDialog.task.title })" />
             <label class="block" x-show="!postponeDialog.impossible">
                 <span class="label" x-text="$t('Due on')"></span>
                 <input type="date" x-model="postponeDialog.date" class="field w-full" :min="postponeDialog.min" :max="postponeDialog.max || null" :required="!postponeDialog.impossible">
             </label>
             <p x-show="postponeDialog.max && !postponeDialog.impossible" class="text-sm text-stone-500" x-text="$t('At the latest until the day before the next date (:date).', { date: date(addDays(postponeDialog.max, 1)) })"></p>
             <p x-show="postponeDialog.impossible" class="text-sm text-stone-500" x-text="$t('The next date (:date) starts before, so this one cannot be postponed.', { date: date(addDays(postponeDialog.max, 1)) })"></p>
-            <div class="flex justify-end gap-2 pt-2">
+            <div class="dialog-footer">
                 <button type="button" class="button-secondary" @click="$refs.postponeDialog.close()" x-text="$t('Cancel')"></button>
                 <button class="button" x-show="!postponeDialog.impossible" x-text="$t('Postpone')"></button>
             </div>
@@ -189,7 +192,7 @@
 <dialog x-ref="templateDialog" class="dialog" @close="templateDialog = null">
     <template x-if="templateDialog && dialogTemplate">
         <form @submit.prevent="importTemplate()" class="space-y-4">
-            <h2 class="text-lg font-semibold" x-text="$t('Import from a template')"></h2>
+            <x-dialog-header close="$refs.templateDialog.close()" x-text="$t('Import from a template')" />
             <label x-show="templates.length > 1" class="block">
                 <span class="label" x-text="$t('Template')"></span>
                 <select x-model="templateDialog.template" class="field w-full" @change="selectTemplateTasks()">
@@ -241,7 +244,7 @@
                     </template>
                 </ul>
             </div>
-            <div class="flex justify-end gap-2 pt-2">
+            <div class="dialog-footer">
                 <button type="button" class="button-secondary" @click="$refs.templateDialog.close()" x-text="$t('Cancel')"></button>
                 <button class="button" :disabled="!templateDialog.selected.length" x-text="$t('Add')"></button>
             </div>
@@ -253,7 +256,7 @@
 <dialog x-ref="wasteDialog" class="dialog" @close="wasteDialog = null">
     <template x-if="wasteDialog">
         <form @submit.prevent="importWaste()" class="space-y-4">
-            <h2 class="text-lg font-semibold" x-text="$t('Import collection dates')"></h2>
+            <x-dialog-header close="$refs.wasteDialog.close()" x-text="$t('Import collection dates')" />
             <p class="text-sm text-stone-600" x-text="$t('Download the collection calendar of your municipality as a calendar file (.ics or .vcs) and pick it here. Every type of waste becomes a task.')"></p>
             <label class="block">
                 <span class="label" x-text="$t('Calendar file')"></span>
@@ -297,7 +300,7 @@
             </template>
 
             <p class="text-xs text-stone-500" x-text="$t('No calendar file? Create a task with the schedule “On specific dates” and enter the dates.')"></p>
-            <div class="flex justify-end gap-2 pt-2">
+            <div class="dialog-footer">
                 <button type="button" class="button-secondary" @click="$refs.wasteDialog.close()" x-text="$t('Cancel')"></button>
                 <button class="button" :disabled="!wasteRows.length" x-text="$t('Import')"></button>
             </div>
