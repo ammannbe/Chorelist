@@ -24,7 +24,8 @@ export default defineConfig({
             // A new version waits until the user reloads (hint in the app) or restarts the app.
             registerType: 'prompt',
             injectRegister: false,
-            // Favicons and public/site.webmanifest come from `npm run favicon` (RealFaviconGenerator).
+            // Favicons and public/site.webmanifest come from `npm run favicon` (RealFaviconGenerator); the app links
+            // /manifest.webmanifest (ManifestController: the same file with APP_NAME).
             manifest: false,
             workbox: {
                 globDirectory: 'public',
@@ -35,7 +36,6 @@ export default defineConfig({
                     'favicon-96x96.png',
                     'apple-touch-icon.png',
                     'web-app-manifest-*.png',
-                    'site.webmanifest',
                 ],
                 // Favicon URLs carry a cache busting ?v=<hash>.
                 ignoreURLParametersMatching: [/^v$/],
@@ -45,6 +45,11 @@ export default defineConfig({
                 navigateFallbackAllowlist: [/^\/$/],
                 // Other pages (login, password reset, …) need the server; offline they fall back to the app shell.
                 runtimeCaching: [{
+                    // Manifest with APP_NAME (ManifestController): not precached, so a changed name needs no new build.
+                    urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname === '/manifest.webmanifest',
+                    handler: 'NetworkFirst',
+                    options: { cacheName: 'manifest', expiration: { maxEntries: 1 } },
+                }, {
                     urlPattern: ({ request }) => request.mode === 'navigate',
                     handler: 'NetworkOnly',
                     options: { precacheFallback: { fallbackURL: '/' } },
