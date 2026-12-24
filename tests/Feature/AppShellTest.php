@@ -29,6 +29,44 @@ class AppShellTest extends TestCase
         $this->assertStringNotContainsString('bottom-[calc(0.75rem+env(safe-area-inset-bottom))]', $html);
     }
 
+    public function test_one_tasks_view_with_a_list_switcher_replaces_upcoming_and_lists(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+        $nav = substr($html, strpos($html, 'data-tab-bar'), strpos($html, '</nav>', strpos($html, 'data-tab-bar')) - strpos($html, 'data-tab-bar'));
+
+        // Switcher on top of the tabs («Alle Aufgaben» / one list) with the «…» of the shown list (navigation.js, view-switcher.js).
+        $this->assertStringContainsString('x-data="viewSwitcher({ value: () => viewId', $html);
+        $this->assertStringContainsString('menu: () => switcherMenu', $html);
+        // Tabs: tasks, history, statistics, collection dates; Upcoming and Lists are gone, the lists are managed on #/lists.
+        foreach (['tasks', 'history', 'stats', 'collection'] as $tab) {
+            $this->assertStringContainsString("@click.prevent=\"openTab('{$tab}')\"", $nav);
+        }
+        $this->assertStringNotContainsString("\$t('Upcoming')", $html);
+        $this->assertStringNotContainsString("\$t('Lists')", $nav);
+        $this->assertSame(4, substr_count($nav, 'class="tab"'));
+        $this->assertStringContainsString('x-text="$t(\'Manage lists\')"', $html);
+    }
+
+    public function test_filter_and_sort_are_icon_buttons_with_a_popover_next_to_the_switcher(): void
+    {
+        $html = html_entity_decode($this->get('/')->assertOk()->getContent(), ENT_QUOTES);
+
+        // <x-popover>: 44 px icon button with aria-expanded and a dot while active, the panel closes outside and on Escape.
+        foreach (['filter', 'sort'] as $name) {
+            $this->assertStringContainsString("data-{$name}-button class=\"icon-button relative", $html);
+            $this->assertStringContainsString(":aria-expanded=\"openPopover === '{$name}'\"", $html);
+            $this->assertStringContainsString("@click.outside=\"openPopover === '{$name}' && closePopover()\"", $html);
+            $this->assertStringContainsString("@keydown.escape.stop=\"openPopover === '{$name}' && closePopover(true)\"", $html);
+        }
+        $this->assertStringContainsString('active="categoryFilter !== \'\'"', file_get_contents(resource_path('views/app.blade.php')));
+        $this->assertStringContainsString('x-show="taskSortActive"', $html);
+        $this->assertStringContainsString('@click="resetHistoryFilter(); closePopover(true)"', $html);
+        // The former inline controls are gone: category chips, history selects above the timeline, "Sort: A–Z".
+        $this->assertStringNotContainsString(":aria-label=\"\$t('Filter by category')\"", $html);
+        $this->assertStringNotContainsString("\$t('Sort:')", $html);
+        $this->assertSame(1, substr_count($html, 'x-model="historyFilter.member"'));
+    }
+
     public function test_touch_targets_are_at_least_44_px(): void
     {
         $html = $this->get('/')->getContent();
@@ -40,7 +78,6 @@ class AppShellTest extends TestCase
         $this->assertStringContainsString('.touch-target::before', $css);
         $this->assertStringContainsString('.filter-chip::before', $css);
         // Wrapped pill rows keep 8 px between them, so the hit areas do not overlap.
-        $this->assertStringContainsString('class="flex flex-wrap items-center gap-2" role="group" :aria-label="$t(\'Filter by category\')"', $html);
         $this->assertStringContainsString('class="mb-2 flex flex-wrap gap-2" role="group" :aria-label="$t(\'Period\')"', $html);
         $this->assertStringNotContainsString('flex-wrap items-center gap-1.5', $html);
         // Small text actions of a task and the undo button.

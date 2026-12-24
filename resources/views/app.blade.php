@@ -20,17 +20,17 @@
 <body class="min-h-dvh bg-stone-50 text-stone-900 antialiased" :class="{ 'is-offline': !$store.sync.online, 'has-tab-bar': showTabBar }" x-data="chorelist" x-cloak>
     <header class="sticky top-0 z-10 border-b border-stone-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div class="mx-auto flex h-12 max-w-xl items-center gap-2 px-3">
-            <a :href="backLink" @click.prevent="goBack()" x-show="!['home', 'lists', 'offline'].includes(route.view)" class="icon-button" :aria-label="$t('Back')">
+            <a :href="backLink" @click.prevent="goBack()" x-show="!showTabs && route.view !== 'offline'" class="icon-button" :aria-label="$t('Back')">
                 <svg viewBox="0 0 24 24" class="size-6"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </a>
 
             <h1 class="min-w-0 flex-1 truncate text-lg font-semibold">
-                <span x-show="['home', 'lists'].includes(route.view)" class="flex items-center gap-2">
+                {{-- Tabs: the app name, the list switcher below shows the list --}}
+                <span x-show="showTabs" class="flex items-center gap-2">
                     <img src="/favicon-96x96.png" alt="" class="size-7 rounded-md">
                     <span>{{ config('app.name') }}</span>
                 </span>
-                <span x-show="route.view === 'list' || route.view === 'history' || route.view === 'stats'" class="block truncate"
-                    x-text="list ? `${list.icon ? list.icon + ' ' : ''}${list.name}` : ''"></span>
+                <span x-show="route.view === 'lists'" class="block truncate" x-text="$t('Manage lists')"></span>
                 <span x-show="route.view === 'task'" class="block truncate" x-text="task?.title ?? ''"></span>
                 <span x-show="route.view === 'new'" class="block truncate" x-text="$t('New task')"></span>
                 <span x-show="route.view === 'edit'" class="block truncate" x-text="$t('Edit task')"></span>
@@ -66,18 +66,15 @@
                 }[$store.sync.status]"></span>
             </span>
 
-            <button type="button" x-show="list && route.view === 'list'" class="icon-button" :aria-label="$t('Edit list')" @click="openListDialog()">
-                <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
-            </button>
             {{-- News of the AccountManager (ANNOUNCEMENTS_DRIVER=account-manager, resources/js/announcements.js): bell with the
                  unread count, on the same views as the settings. Same markup in Shoppinglist and Chorelist. --}}
-            <a href="#/news" x-show="$store.announcements.enabled && ['home', 'lists', 'list'].includes(route.view)" class="icon-button relative"
+            <a href="#/news" x-show="$store.announcements.enabled && showTabs" class="icon-button relative"
                 :aria-label="$store.announcements.unread ? $t('News (:count unread)', { count: $store.announcements.unread }) : $t('News')">
                 <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
                 <span x-show="$store.announcements.unread" class="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[0.65rem] leading-4 font-semibold text-white"
                     x-text="$store.announcements.unread > 9 ? '9+' : $store.announcements.unread" aria-hidden="true"></span>
             </a>
-            <a href="#/settings" x-show="['home', 'lists', 'list'].includes(route.view)" class="icon-button" :aria-label="$t('Settings')">
+            <a href="#/settings" x-show="showTabs" class="icon-button" :aria-label="$t('Settings')">
                 <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.3 4.3c.4-1.7 3-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.7-.4-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3"/></svg>
             </a>
         </div>
@@ -113,7 +110,98 @@
 
     {{-- Bottom padding: room for the "New task" button and the floating tab bar (--tab-bar-space, app.css) --}}
     <main x-show="$store.sync.status !== 'broken'" class="mx-auto max-w-xl px-3 pt-4 pb-[calc(6rem+var(--tab-bar-space)+env(safe-area-inset-bottom))]">
-        {{-- Upcoming: suggestions and all tasks by due date --}}
+        {{-- List switcher on top of every tab (<x-view-switcher>, view-switcher.js; navigation.js): «Alle Aufgaben» (#/, the
+             former Upcoming), «Alle Listen» in the other tabs, or one list (#/list/<id>, #/history/<id>, #/stats/<id>).
+             Choosing replaces the history entry; the list goes along to the other tabs. «Neue Liste …» and the «…» (the
+             shown list's actions: edit, share, import, delete/leave; for all lists «Listen verwalten») sit next to it. --}}
+        <template x-if="showTabs && lists.length">
+            <x-view-switcher class="mb-5" label="$t('List')" value="viewId" views="listViewOptions" choose="chooseView(view)"
+                actions="switcherActions" menu="switcherMenu" menu-label="list ? $t('Actions for :name', { name: list.name }) : $t('More')">
+                {{-- Tasks: filter by category (per list or all lists, this device) and order of the tasks and lists --}}
+                <template x-if="tab === 'tasks' && (list || !route.id)">
+                    <div class="flex shrink-0 items-center gap-2">
+                        <x-popover name="filter" label="$t('Filter')" active="categoryFilter !== ''">
+                            <fieldset>
+                                <legend class="mb-1 font-medium text-stone-600" x-text="$t('Category')"></legend>
+                                <p x-show="!listCategories.length" class="py-2 text-stone-500" x-text="$t('No categories yet. Give a task a category to filter by it.')"></p>
+                                <label x-show="listCategories.length" class="flex min-h-11 cursor-pointer items-center gap-3">
+                                    <input type="radio" name="category-filter" class="size-5 shrink-0 accent-sky-700" :checked="!categoryFilter" @change="setCategoryFilter('')">
+                                    <span x-text="$t('All categories')"></span>
+                                </label>
+                                <template x-for="category in listCategories" :key="category">
+                                    <label class="flex min-h-11 cursor-pointer items-center gap-3">
+                                        <input type="radio" name="category-filter" class="size-5 shrink-0 accent-sky-700" :checked="categoryFilter === category" @change="setCategoryFilter(category)">
+                                        <span class="min-w-0 truncate" x-text="category"></span>
+                                    </label>
+                                </template>
+                            </fieldset>
+                            <button type="button" x-show="categoryFilter" class="min-h-11 w-full border-t border-stone-200 pt-2 text-left font-medium text-sky-800" @click="setCategoryFilter(''); closePopover(true)" x-text="$t('Reset')"></button>
+                        </x-popover>
+                        <x-popover name="sort" icon="sort" label="$t('Sort')" active="taskSortActive">
+                            <fieldset>
+                                <legend class="mb-1 font-medium text-stone-600" x-text="$t('Sort tasks by')"></legend>
+                                <template x-for="sort in taskSorts" :key="sort">
+                                    <label class="flex min-h-11 cursor-pointer items-center gap-3">
+                                        <input type="radio" name="task-sort" class="size-5 shrink-0 accent-sky-700" :checked="taskSort === sort" @change="setTaskSort(sort)">
+                                        <span x-text="taskSortLabel(sort)"></span>
+                                    </label>
+                                </template>
+                            </fieldset>
+                            {{-- The order of the lists (switcher, «Listen verwalten»), a setting of the account --}}
+                            <div x-show="lists.length > 1" class="border-t border-stone-200 pt-3">
+                                <fieldset>
+                                    <legend class="mb-1 font-medium text-stone-600" x-text="$t('Order of the lists')"></legend>
+                                    <template x-for="sort in sorts" :key="sort">
+                                        <label class="flex min-h-11 cursor-pointer items-center gap-3">
+                                            <input type="radio" name="list-sort" class="size-5 shrink-0 accent-sky-700" :checked="$store.prefs.list_sort === sort" @change="$store.prefs.set('list_sort', sort)">
+                                            <span x-text="sortLabel(sort)"></span>
+                                        </label>
+                                    </template>
+                                </fieldset>
+                            </div>
+                            <button type="button" x-show="taskSortActive" class="min-h-11 w-full border-t border-stone-200 pt-2 text-left font-medium text-sky-800" @click="setTaskSort('due'); closePopover(true)" x-text="$t('Reset')"></button>
+                        </x-popover>
+                    </div>
+                </template>
+                {{-- History: member, task, missed dates (reset when another list is chosen) --}}
+                <template x-if="tab === 'history' && (list || !route.id)">
+                    <x-popover name="filter" label="$t('Filter')" active="historyFilterActive">
+                        <label class="block">
+                            <span class="label" x-text="$t('Member')"></span>
+                            <select class="field w-full" x-model="historyFilter.member">
+                                <option value="" x-text="$t('All members')"></option>
+                                <template x-for="member in historyMembers" :key="member.email">
+                                    <option :value="member.email" x-text="memberName(member.email, list?.id)"></option>
+                                </template>
+                            </select>
+                        </label>
+                        <label class="block">
+                            <span class="label" x-text="$t('Task')"></span>
+                            <select class="field w-full" x-model="historyFilter.task">
+                                <option value="" x-text="$t('All tasks')"></option>
+                                <template x-for="each in scopeTasks" :key="each.id">
+                                    <option :value="each.id" x-text="each.title"></option>
+                                </template>
+                            </select>
+                        </label>
+                        <label class="flex min-h-11 cursor-pointer items-center gap-3">
+                            <input type="checkbox" class="size-5 shrink-0 accent-sky-700" x-model="historyFilter.missed">
+                            <span x-text="$t('Show missed dates')"></span>
+                        </label>
+                        <button type="button" x-show="historyFilterActive" class="min-h-11 w-full border-t border-stone-200 pt-2 text-left font-medium text-sky-800" @click="resetHistoryFilter(); closePopover(true)" x-text="$t('Reset')"></button>
+                    </x-popover>
+                </template>
+            </x-view-switcher>
+        </template>
+        {{-- A list of a deep link that is not (or no longer) on this device --}}
+        <template x-if="showTabs && route.id && !list">
+            <p class="py-8 text-center text-stone-500">
+                <span x-text="$t('This list does not exist (anymore).')"></span>
+                <a href="#/" class="touch-target underline" @click.prevent="chooseView(null)" x-text="$t('Show all lists')"></a>
+            </p>
+        </template>
+
+        {{-- «Alle Aufgaben» (#/, the former Upcoming): suggestions and the tasks of all lists by due date --}}
         {{-- Every view exists at once, but its rows are only built while it is shown (`x-if` on the route): `x-show` alone
              still builds and updates hidden rows (agenda, history, statistics), which made the start and every change slower. --}}
         <section x-show="route.view === 'home'">
@@ -124,7 +212,7 @@
                             <p class="text-lg font-semibold" x-text="$t('Welcome to :app!')"></p>
                             <p class="text-stone-600" x-text="$t('Create a list for your household, add the chores and share the list with your flatmates or family.')"></p>
                             <div class="flex flex-wrap justify-center gap-2">
-                                <a href="#/lists" class="button inline-block" x-text="$t('Create a list')"></a>
+                                <a href="#/lists" class="button inline-block" @click.prevent="manageLists(true)" x-text="$t('Create a list')"></a>
                                 <button type="button" class="button-secondary" @click="openTemplateDialog()" x-text="`📋 ${$t('Import from a template')}`"></button>
                             </div>
                         </div>
@@ -164,30 +252,42 @@
                     </template>
                     <button type="button" x-show="agenda.some((group) => group.key === 'later')" class="text-sm font-medium text-stone-600 underline"
                         @click="showLater = !showLater" x-text="showLater ? $t('Hide later tasks') : $t('Show later tasks (:count)', { count: agenda.find((group) => group.key === 'later')?.entries.length ?? 0 })"></button>
-                    <p x-show="lists.length && !agenda.length" class="py-8 text-center text-stone-500" x-text="$t('No tasks yet.')"></p>
+                    <p x-show="lists.length && !agenda.length && !categoryFilter" class="py-8 text-center text-stone-500" x-text="$t('No tasks yet.')"></p>
+                    <p x-show="lists.length && !agenda.length && categoryFilter" class="py-8 text-center text-stone-500" x-text="$t('No tasks in this category.')"></p>
                 </div>
             </template>
         </section>
 
-        {{-- Lists --}}
+        {{-- «Listen verwalten» (#/lists, the former Lists tab; switcher «…» or «Neue Liste …»): create, order, edit, share
+             and delete lists. A page with a back button to the tasks, no tab bar. --}}
         <section x-show="route.view === 'lists'">
             <template x-if="route.view === 'lists'">
                 <div>
                     <form @submit.prevent="createList()" class="mb-4 flex gap-2">
-                        <input x-model="newListName" class="field min-w-0 flex-1" :placeholder="$t('New list, e.g. Household')" :aria-label="$t('New list')" enterkeyhint="done" maxlength="255">
+                        <input x-model="newListName" data-new-list class="field min-w-0 flex-1" :placeholder="$t('New list, e.g. Household')" :aria-label="$t('New list')" enterkeyhint="done" maxlength="255">
                         <button class="button shrink-0" x-text="$t('Add')"></button>
                     </form>
-                    <button type="button" class="mb-4 -mt-2 text-sm font-medium text-stone-600 underline" @click="openTemplateDialog()" x-text="`📋 ${$t('Import from a template')}`"></button>
+                    <div class="mb-4 -mt-2 flex items-center justify-between gap-2">
+                        <button type="button" class="touch-target text-sm font-medium text-stone-600 underline" @click="openTemplateDialog()" x-text="`📋 ${$t('Import from a template')}`"></button>
+                        {{-- Order of the lists (same choice as in the sort popover of the tasks) --}}
+                        <x-popover x-show="lists.length > 1" name="list-sort" icon="sort" label="$t('Order of the lists')" active="false">
+                            <template x-for="sort in sorts" :key="sort">
+                                <label class="flex min-h-11 cursor-pointer items-center gap-3">
+                                    <input type="radio" name="manage-list-sort" class="size-5 shrink-0 accent-sky-700" :checked="$store.prefs.list_sort === sort" @change="$store.prefs.set('list_sort', sort); closePopover(true)">
+                                    <span x-text="sortLabel(sort)"></span>
+                                </label>
+                            </template>
+                        </x-popover>
+                    </div>
 
                     <p x-show="!lists.length" class="py-8 text-center text-stone-500" x-text="$t('No lists yet.')"></p>
 
-                    <x-sort-select x-show="lists.length > 1" value="$store.prefs.list_sort" change="$store.prefs.set('list_sort', $event.target.value)" />
 
                     {{-- Hold a row and move it (touch) or drag it (mouse) to change the order. --}}
                     <ul x-show="lists.length" class="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white" @row-move="moveRow('lists', $event.detail)">
                         <template x-for="item in lists" :key="item.id">
                             <x-swipe-row actions="listActions(item)" x-bind:data-sort-id="item.id">
-                                <a :href="`#/list/${item.id}`" class="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 pointer-coarse:pr-4 pointer-fine:pr-3" draggable="false">
+                                <a :href="`#/list/${item.id}`" @click.prevent="openOverview(`#/list/${item.id}`)" class="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 pointer-coarse:pr-4 pointer-fine:pr-3" draggable="false">
                                     <span class="w-7 shrink-0 text-center text-xl" aria-hidden="true" x-text="item.icon || '📋'"></span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block truncate font-medium" x-text="item.name"></span>
@@ -205,20 +305,14 @@
             </template>
         </section>
 
-        {{-- One list (`list` is also set on its history and statistics, which must not build it) --}}
+        {{-- One list (#/list/<id>, chosen in the switcher): the same groups as «Alle Aufgaben» (`list` is also set in the
+             other tabs, which must not build it) --}}
         <section x-show="route.view === 'list'">
-            <template x-if="!list && route.view === 'list'">
-                <p class="py-8 text-center text-stone-500">
-                    <span x-text="$t('This list does not exist (anymore).')"></span>
-                    <a href="#/lists" class="underline" x-text="$t('Back')"></a>
-                </p>
-            </template>
-
             <template x-if="list && route.view === 'list'">
                 <div class="space-y-6">
                     {{-- Ranking --}}
                     <template x-if="list.ranking_enabled && list.members.length">
-                        <a :href="`#/stats/${list.id}`" class="block rounded-xl border border-stone-200 bg-white p-4 hover:bg-stone-50">
+                        <a :href="`#/stats/${list.id}`" @click.prevent="openTab('stats')" class="block rounded-xl border border-stone-200 bg-white p-4 hover:bg-stone-50">
                             <span class="mb-2 flex items-center justify-between text-sm">
                                 <span class="font-semibold" x-text="`🏆 ${$t('Ranking')} · ${periodLabel(list.ranking_period)}`"></span>
                                 <span class="text-stone-500" aria-hidden="true">›</span>
@@ -238,26 +332,11 @@
                         </a>
                     </template>
 
-                    <div class="flex flex-wrap gap-2 text-sm">
-                        <a :href="`#/history/${list.id}`" class="chip" x-text="`🕘 ${$t('History')}`"></a>
-                        <a :href="`#/stats/${list.id}`" class="chip" x-text="`📊 ${$t('Statistics')}`"></a>
-                        <button type="button" x-show="loggedIn" class="chip" @click="openListDialog(list, 'share')" x-text="`👥 ${list.is_owner ? $t('Share') : $t('Members')}`"></button>
-                        <button type="button" class="chip" @click="openWasteDialog(list.id)" x-text="`♻️ ${$t('Collection dates')}`"></button>
-                    </div>
-
-                    {{-- Filter by category (this device) --}}
-                    <div x-show="listCategories.length" class="flex flex-wrap items-center gap-2" role="group" :aria-label="$t('Filter by category')">
-                        <button type="button" class="filter-chip" :class="!categoryFilter && 'filter-chip-active'" @click="setCategoryFilter('')" x-text="$t('All')"></button>
-                        <template x-for="category in listCategories" :key="category">
-                            <button type="button" class="filter-chip" :class="categoryFilter === category && 'filter-chip-active'" @click="setCategoryFilter(category)" x-text="category"></button>
-                        </template>
-                    </div>
-
                     <div x-show="!listGroups.length && !categoryFilter" class="space-y-3 py-6 text-center">
                         <p class="text-stone-500" x-text="$t('No tasks yet. Add the first one with +.')"></p>
                         <button type="button" class="button-secondary" @click="openTemplateDialog(list.id)" x-text="`📋 ${$t('Import from a template')}`"></button>
                     </div>
-                    <p x-show="!listGroups.length && categoryFilter" class="py-6 text-center text-stone-500" x-text="$t('No tasks yet. Add the first one with +.')"></p>
+                    <p x-show="!listGroups.length && categoryFilter" class="py-6 text-center text-stone-500" x-text="$t('No tasks in this category.')"></p>
 
                     <template x-for="group in listGroups" :key="group.key">
                         <div>
@@ -379,35 +458,45 @@
         {{-- New or changed task --}}
         @include('partials.task-form')
 
-        {{-- History of a list --}}
+        {{-- History tab (#/history: all lists, #/history/<id>: one list); its filter is the popover next to the switcher --}}
         <section x-show="route.view === 'history'" class="space-y-4">
-            <template x-if="list && route.view === 'history'">
+            <template x-if="route.view === 'history' && (list || !route.id)">
                 <div class="space-y-4">
-                    <div class="flex flex-wrap gap-2">
-                        <select class="field min-w-0 flex-1" x-model="historyFilter.member" :aria-label="$t('Member')">
-                            <option value="" x-text="$t('All members')"></option>
-                            <template x-for="member in list.members" :key="member.email">
-                                <option :value="member.email" x-text="memberName(member.email, list.id)"></option>
-                            </template>
-                        </select>
-                        <select class="field min-w-0 flex-1" x-model="historyFilter.task" :aria-label="$t('Task')">
-                            <option value="" x-text="$t('All tasks')"></option>
-                            <template x-for="each in visibleTasks.filter((t) => t.task_list_id === list.id)" :key="each.id">
-                                <option :value="each.id" x-text="each.title"></option>
-                            </template>
-                        </select>
-                    </div>
-                    <label class="flex min-h-11 items-center gap-2 text-sm text-stone-600">
-                        <input type="checkbox" class="size-5 shrink-0 accent-sky-700" x-model="historyFilter.missed">
-                        <span x-text="$t('Show missed dates')"></span>
-                    </label>
-                    <x-history-days list="list.id" />
+                    <x-history-days list="list?.id ?? null" />
                 </div>
             </template>
         </section>
 
-        {{-- Statistics of a list --}}
+        {{-- Statistics tab: one list (#/stats/<id>) with ranking, points per week and tasks; all lists (#/stats) one card
+             per list (ranking or done/missed in 90 days), a tap chooses the list in the switcher --}}
         <section x-show="route.view === 'stats'">
+            <template x-if="route.view === 'stats' && !route.id">
+                <ul class="space-y-3">
+                    <template x-for="each in lists" :key="each.id">
+                        <li>
+                            <button type="button" class="block w-full rounded-xl border border-stone-200 bg-white p-4 text-left hover:bg-stone-50" @click="chooseView(each.id)">
+                                <span class="flex items-center justify-between gap-2 text-sm">
+                                    <span class="truncate font-semibold" x-text="`${each.icon || '📋'} ${each.name}`"></span>
+                                    <span class="text-stone-500" aria-hidden="true">›</span>
+                                </span>
+                                <template x-if="each.ranking_enabled && each.members?.length">
+                                    <ol class="mt-2 space-y-1.5">
+                                        <template x-for="(row, index) in rankingOf(each).slice(0, 3)" :key="row.email">
+                                            <li class="flex items-center gap-3 text-sm">
+                                                <span class="w-5 text-center" x-text="['🥇', '🥈', '🥉'][index]"></span>
+                                                <span class="min-w-0 flex-1 truncate" :class="row.email === me && 'font-semibold'" x-text="memberName(row.email, each.id)"></span>
+                                                <span class="tabular-nums" x-text="`${row.points} ★`"></span>
+                                            </li>
+                                        </template>
+                                    </ol>
+                                </template>
+                                <span class="mt-2 block text-xs text-stone-500" x-text="listSummary(each)"></span>
+                            </button>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+
             <template x-if="list && route.view === 'stats'">
                 <div class="space-y-6">
                     <div x-show="list.ranking_enabled">
@@ -480,6 +569,40 @@
             </template>
         </section>
 
+        {{-- Collection dates tab («Abfuhrtermine», #/collection, #/collection/<id>): the next dates (90 days) of the tasks on
+             specific dates (mode `dates`, e.g. imported waste calendars), by day; import a calendar file below --}}
+        <section x-show="route.view === 'collection'">
+            <template x-if="route.view === 'collection' && (list || !route.id)">
+                <div class="space-y-4">
+                    <template x-for="day in collectionDays" :key="day.day">
+                        <div>
+                            <h2 class="mb-2 text-sm font-medium" :class="day.day === today ? 'text-amber-700' : 'text-stone-600'" x-text="collectionDayLabel(day.day)"></h2>
+                            <ul class="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white">
+                                <template x-for="each in day.tasks" :key="each.id">
+                                    <li>
+                                        <a :href="`#/task/${each.id}`" class="flex min-h-11 items-center gap-3 px-4 py-3">
+                                            <span class="w-7 shrink-0 text-center text-xl" aria-hidden="true" x-text="each.icon || '♻️'"></span>
+                                            <span class="min-w-0 flex-1">
+                                                <span class="block truncate font-medium" x-text="each.title"></span>
+                                                <span x-show="!list" class="block truncate text-xs text-stone-500" x-text="listById(each.task_list_id)?.name ?? ''"></span>
+                                            </span>
+                                        </a>
+                                    </li>
+                                </template>
+                            </ul>
+                        </div>
+                    </template>
+                    <div x-show="!collectionDays.length" class="space-y-2 py-6 text-center text-stone-500">
+                        <p x-text="$t('No collection dates in the next 90 days.')"></p>
+                        <p class="text-sm" x-text="$t('Import the collection calendar of your municipality, or add a task on specific dates.')"></p>
+                    </div>
+                    <div class="flex justify-center pt-2">
+                        <button type="button" class="button-secondary" @click="openWasteDialog(list?.id ?? null)" x-text="`♻️ ${$t('Import collection dates')}`"></button>
+                    </div>
+                </div>
+            </template>
+        </section>
+
         @include('partials.settings')
         @include('partials.news')
 
@@ -500,22 +623,36 @@
         </section>
     </main>
 
-    {{-- Overview tabs, a floating bar at the bottom (same look as Shoppinglist, tab-bar.js): Upcoming and Lists. Hidden
-         while the on-screen keyboard is open (watchKeyboard). The "New task" button, toasts and the install hint sit above
-         it (--tab-bar-space); dialogs are in the top layer above it. --}}
+    {{-- Tabs, a floating bar at the bottom (same look as Shoppinglist, tab-bar.js, navigation.js): Tasks («Alle Aufgaben»
+         or one list), History, Statistics and Collection dates («Abfuhrtermine»); the list chosen in the switcher goes along. Tasks is the root entry, the other
+         tabs sit one history entry above it (navigation.js `tabStep`). Hidden while the on-screen keyboard is open
+         (watchKeyboard). The "New task" button, toasts and the install hint sit above it (--tab-bar-space); dialogs are in
+         the top layer above it. --}}
     <nav x-show="showTabBar" data-tab-bar class="tab-bar" :aria-label="$t('Overview')">
-        <a href="#/" @click.prevent="openTab('#/')" class="tab" :class="route.view === 'home' && 'tab-active'" :aria-current="route.view === 'home' && 'page'">
+        <a :href="tabLink('tasks')" @click.prevent="openTab('tasks')" class="tab" :class="tab === 'tasks' && 'tab-active'" :aria-current="tab === 'tasks' && 'page'">
             <svg viewBox="0 0 24 24" class="size-[1.375rem] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/></svg>
-            <span class="max-w-full truncate" x-text="$t('Upcoming')"></span>
+            <span class="max-w-full truncate" x-text="$t('Tasks')"></span>
         </a>
-        <a href="#/lists" @click.prevent="openTab('#/lists')" class="tab" :class="route.view === 'lists' && 'tab-active'" :aria-current="route.view === 'lists' && 'page'">
-            <svg viewBox="0 0 24 24" class="size-[1.375rem] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2 2.3-2.2M4 18l1.2 1.2 2.3-2.2"/></svg>
-            <span class="max-w-full truncate" x-text="$t('Lists')"></span>
+        <a :href="tabLink('history')" @click.prevent="openTab('history')" class="tab" :class="tab === 'history' && 'tab-active'" :aria-current="tab === 'history' && 'page'">
+            <svg viewBox="0 0 24 24" class="size-[1.375rem] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/></svg>
+            <span class="max-w-full truncate" x-text="$t('History')"></span>
+        </a>
+        <a :href="tabLink('stats')" @click.prevent="openTab('stats')" class="tab" :class="tab === 'stats' && 'tab-active'" :aria-current="tab === 'stats' && 'page'">
+            <svg viewBox="0 0 24 24" class="size-[1.375rem] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg>
+            <span class="max-w-full truncate" x-text="$t('Statistics')"></span>
+        </a>
+        {{-- «Abfuhrtermine» does not fit below 380 px (4 tabs): «Abfuhr» there, the full name for screen readers --}}
+        <a :href="tabLink('collection')" @click.prevent="openTab('collection')" class="tab" :class="tab === 'collection' && 'tab-active'" :aria-current="tab === 'collection' && 'page'"
+            :aria-label="$t('Collection dates')">
+            <svg viewBox="0 0 24 24" class="size-[1.375rem] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>
+            <span class="max-w-full truncate min-[380px]:hidden" aria-hidden="true" x-text="$t('Collections')"></span>
+            <span class="hidden max-w-full truncate min-[380px]:block" aria-hidden="true" x-text="$t('Collection dates')"></span>
         </a>
     </nav>
 
     {{-- New task (above the tab bar and the toasts) --}}
-    <a x-show="['home', 'list'].includes(route.view) && lists.length" :href="`#/new/${route.view === 'list' ? route.id : ''}`"
+    {{-- From «Alle Aufgaben» the form takes the list a task was added to last (newTaskList), its list field is on top --}}
+    <a x-show="tab === 'tasks' && lists.length && (!route.id || list)" :href="`#/new/${route.view === 'list' ? route.id : ''}`"
         class="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(1rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-20 grid size-14 place-items-center rounded-full bg-sky-700 text-white shadow-lg hover:bg-sky-800"
         :class="($store.undo.toast || $store.notice.text || $store.update.visible) && 'bottom-[calc(5rem+var(--tab-bar-space)+env(safe-area-inset-bottom))]'"
         :aria-label="$t('New task')">

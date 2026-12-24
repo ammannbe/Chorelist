@@ -14,9 +14,10 @@ class AppShellStartTest extends TestCase
     {
         $html = html_entity_decode($this->get('/')->assertOk()->getContent(), ENT_QUOTES);
 
-        // Views with rows are only built while shown; `list` is also set on the history and statistics of a list.
+        // Views with rows are only built while shown; `list` (the list chosen in the switcher) is set in every tab.
         foreach (["route.view === 'home'", "route.view === 'lists'", "list && route.view === 'list'",
-            "!list && route.view === 'list'", "list && route.view === 'history'", "list && route.view === 'stats'"] as $condition) {
+            "route.view === 'history' && (list || !route.id)", "route.view === 'stats' && !route.id", "list && route.view === 'stats'",
+            "route.view === 'collection' && (list || !route.id)", 'showTabs && lists.length', 'showTabs && route.id && !list'] as $condition) {
             $this->assertStringContainsString("<template x-if=\"{$condition}\">", $html);
         }
         $this->assertStringNotContainsString('<template x-if="list">', $html);

@@ -258,6 +258,15 @@
         <form @submit.prevent="importWaste()" class="space-y-4">
             <x-dialog-header close="$refs.wasteDialog.close()" x-text="$t('Import collection dates')" />
             <p class="text-sm text-stone-600" x-text="$t('Download the collection calendar of your municipality as a calendar file (.ics or .vcs) and pick it here. Every type of waste becomes a task.')"></p>
+            {{-- Opened from «Abfuhrtermine» for all lists: which list gets the tasks (the last one used first) --}}
+            <label x-show="wasteDialog.pickList" class="block">
+                <span class="label" x-text="$t('List')"></span>
+                <select class="field w-full" x-model="wasteDialog.listId" @change="retargetWaste()">
+                    <template x-for="each in lists" :key="each.id">
+                        <option :value="each.id" :selected="each.id === wasteDialog.listId" x-text="each.name"></option>
+                    </template>
+                </select>
+            </label>
             <label class="block">
                 <span class="label" x-text="$t('Calendar file')"></span>
                 <input type="file" accept=".ics,.vcs,text/calendar,text/x-vcalendar" class="field w-full" @change="readWasteFile($event)">
