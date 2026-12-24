@@ -36,6 +36,7 @@ ddev npm run dev
 
 - PHP 8.3+, MariaDB/MySQL, HTTPS (required for service worker and offline mode).
 - Document root: `public/`.
+- `APP_NAME` is the name of the installed app (manifest, home screen, mails); optional `APP_SHORT_NAME` for the home screen label (about 12 characters fit).
 - `composer install --no-dev --optimize-autoloader`, `npm ci && npm run build`, `php artisan migrate --force`, `php artisan optimize`.
 - Cron jobs, every minute (same as RecipeManager):
   ```

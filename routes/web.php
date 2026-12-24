@@ -12,6 +12,7 @@ use App\Http\Controllers\IcalController;
 use App\Http\Controllers\InviteController;
 use App\Http\Controllers\ListHouseholdController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\ManifestController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\PreferenceController;
 use App\Http\Controllers\PushActionController;
@@ -24,6 +25,10 @@ use Illuminate\Support\Facades\Route;
 
 // App shell: public and cacheable by the service worker, all data is loaded client side.
 Route::view('/', 'app')->name('home');
+
+// Web app manifest with APP_NAME (public/site.webmanifest is the template). No session: browsers fetch it without
+// cookies and often.
+Route::get('manifest.webmanifest', ManifestController::class)->withoutMiddleware('web')->name('manifest');
 
 Route::put('locale', [LocaleController::class, 'update'])->name('locale.update');
 
