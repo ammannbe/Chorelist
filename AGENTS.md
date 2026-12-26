@@ -13,7 +13,7 @@ Chorelist: offline-first PWA for shared household chores (recurring tasks, remin
 
 ## Data model
 
-- `task_lists` (owner, name, icon, `ranking_enabled`, `ranking_period` week|month|all) and memberships `task_list_user` (personal `position`, `muted`, own `version`). Owner deleted their account: `owner_id` null, list soft deleted.
+- `task_lists` (owner, name, icon, `ranking_enabled`, `ranking_period` week|month|all) and memberships `task_list_user` (personal `position`, `muted`, own `version`). Owner deleted their account: a shared list gets `owner_id` null and is soft deleted (or handed over, `shared_content: transfer`), a private one is deleted for good.
 - `tasks`: title, notes, icon (emoji), category, points 1–5, schedule (see below), `reminders` (days before the due date), `remind_after_days` (on demand), `paused_until`, `archived`, `checklist` (steps `[{id, text, done}]`, reset when completed). Every member may change tasks; the history shows who.
 - `completions`: who gets the points (`user_id`, may be another member), who entered it (`entered_by_id`), `occurrence` (start date of the occurrence, null for extra/on demand), `done_on`, `type` done|extra|skipped|postponed|undone, `postponed_to`, `points` (copied from the task, so later changes keep the ranking).
 - `activities`: history of changes written by the server (list/task created/updated/deleted with field changes, members, postponed, taken back). Pull only.
@@ -77,7 +77,7 @@ Same architecture as Shoppinglist:
 ## Households
 
 - `HOUSEHOLDS_DRIVER` (`config/households.php`): `local` (default) manages households in the app; `account-manager` mirrors them from the AccountManager (see below) and makes the local management read only (403), sharing lists with households stays possible. Same tables and names as RecipeManager and Shoppinglist.
-- Page `/households` (server rendered, `HouseholdController`, `HouseholdMemberController`, `HouseholdInvitationController`, needs a connection, linked in the settings): create, rename, delete, invite by email with a role, change roles, remove members, leave. Same page as in Shoppinglist (`households/index.blade.php` + `households/household.blade.php`): open invitations for the user on top, then every household as `<details>` (collapsed name, role, member count and AccountManager status; opened members, invitations, shared lists and actions). Actions redirect to `/households#household-<uuid>` with `household` in the session (`Controller::toHousehold`), forms send `_household` so a failed validation opens it again; a single household is always open; `/households/{uuid}` redirects there. Admins manage, members may leave; the last admin can neither leave nor lose the role (deleting the household is possible). Deleting the account leaves the households: the longest member becomes admin, empty households are deleted.
+- Page `/households` (server rendered, `HouseholdController`, `HouseholdMemberController`, `HouseholdInvitationController`, needs a connection, linked in the settings): create, rename, delete, invite by email with a role, change roles, remove members, leave. Same page as in Shoppinglist (`households/index.blade.php` + `households/household.blade.php`): open invitations for the user on top, then every household as `<details>` (collapsed name, role, member count and AccountManager status; opened members, invitations, shared lists and actions). Actions redirect to `/households#household-<uuid>` with `household` in the session (`Controller::toHousehold`), forms send `_household` so a failed validation opens it again; a single household is always open; `/households/{uuid}` redirects there. Admins manage, members may leave; the last admin can neither leave nor lose the role (deleting the household is possible). Deleting the account leaves the households: the longest member becomes admin, empty households are deleted (see «Entitlements from the AccountManager» for the lists).
 - Invitations (`HouseholdInvitationController`, 30 days, only the SHA-256 of the token stored): mail to the address (also without account), accepted only by the user with that verified address, by the link (`/household-invitations/<token>`) or on the households page (`/me` returns the number of open ones). Joining needs a POST.
 - Sharing: the list owner shares with their own households in the list dialog (`POST/DELETE /lists/{list}/households`, activities `household.shared`/`household.unshared`). Every household member has the same access as an individual member.
 - Access is resolved through the household membership and kept as list memberships with `direct = false` (`TaskList::syncHouseholdMembers()`), so sync, notifications, reminders, ranking, absences and the calendar work unchanged. It runs whenever shares or members change (`Household::addUser/removeUser/deleteWithShares`); removed members get the list as deleted document on the next pull, their pushes are ignored like those of any non-member. Removing a member or deleting the household only removes access; a removed member's own lists are no longer shared with the household.
@@ -111,16 +111,31 @@ Same architecture as Shoppinglist:
 - Storage `user_entitlements` (user_id unique, status, admin, features JSON, version, synced_at), dropped when `oidc_sub`
   changes; `App\Entitlements\AccountManagerEntitlements`: webhooks apply only `version > stored`, API answers always apply (current truth, also with a lower version, e.g. after a backup restore of the AccountManager), 404 sets
   `none` (version kept), unknown subjects are ignored (the OIDC login fetches the snapshot, 5 s, failures keep the last state),
-  `entitlements:sync` daily 04:30. The webhook is open with mirrored households or synced entitlements; `entitlements.changed`
-  is applied right away, `user.deleted` queued (`DeleteAccountManagerUser`).
+  `entitlements:sync` daily 04:30. The webhook is open with mirrored households, synced entitlements, mirrored announcements
+  or `ACCOUNT_MANAGER_REPORT_USERS`; `entitlements.changed` is applied right away, `user.deleted` queued
+  (`DeleteAccountManagerUser`), `app_user.deleted` synchronous (below).
 - Access (driver account-manager): `EnsureEntitlementAccess` (web group) blocks linked users with status `suspended`,
   `requested` or `none`: JSON requests get 403 `{message, access}` (session kept), pages sign out with «Dein Zugang zu :app ist
   gesperrt.» / «… ist nicht freigeschaltet.» on the login page; the PWA sets the sync status `blocked`, shows the message and
   stops syncing (local data stays). The OIDC callback refuses blocked users.
 - `user.deleted` = `App\Services\UserDeletion`, the same code as "Delete account" in the settings
-  (`AccountController`): own lists deleted for all members, shared ones left, households left with hand-over (mirrored: only
-  leaving), sessions (database driver), then the user. Removing the access is no deletion (`status: none`).
-- Tests: `AccountManagerEntitlementsTest`.
+  (`AccountController`): private lists (no other member) deleted for good with tasks, completions and history; own shared
+  lists by `shared_content`; other users' lists left (completions stay without the user), households left with hand-over
+  (mirrored: only leaving), sessions (database driver), password reset tokens, push subscriptions, then the user. Removing
+  the access is no deletion (`status: none`).
+- `shared_content` (optional in `user.deleted` and `app_user.deleted`, `UserDeletion::mode()`): `delete` = own shared lists
+  are soft deleted for all members (`owner_id` null, the tombstone reaches their devices), `transfer` = handed over to
+  another member (direct members first, then the longest membership, then the lowest user id; the heir's membership becomes
+  `direct`, household shares stay); missing/unknown = `DEFAULT_MODE` (`delete`, Chorelist's behaviour before the choice;
+  Shoppinglist's default is `transfer`). "Delete account" in the settings uses the default.
+- `app_user.deleted` (a moderator deletes a reported LOCAL user; `data.user.external_id` = our user id, `email` optional):
+  answered synchronously (the AccountManager waits 10 s, no retries): 200 `{"result":"deleted"}` / `{"result":"not_found"}`
+  (unknown id; a repeated `event_id` never deletes, the event id is claimed first), 409 `{"result":"refused","reason":…}`
+  checked in this order: `mismatch` (email given and not the user's, case-insensitive), `linked` (`oidc_sub`: only
+  `user.deleted` of the person), `protected` (`AUTH_LOCAL_EMERGENCY_EMAILS`, the app's only admins); a refused or failed
+  event is released. Deletion = `UserDeletion` (no mails), `Log::info` with user id and event id only; the
+  `ReportsToAccountManager` `deleted` hook reports the deletion, so the AccountManager row goes away. Same as Shoppinglist.
+- Tests: `AccountManagerEntitlementsTest`, `AccountManagerAppUserDeletionTest`.
 
 ## Announcements from the AccountManager (`ANNOUNCEMENTS_DRIVER=account-manager`)
 
