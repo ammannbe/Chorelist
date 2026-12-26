@@ -429,7 +429,8 @@ class OidcLinkedAccountTest extends TestCase
         $this->deleteJson(route('account.destroy'))->assertOk()->assertExactJson(['redirect' => '/?deleted=1']);
 
         $this->assertModelMissing($user);
-        $this->assertSoftDeleted($list);
+        // A private list is deleted for good (no other device needs the tombstone).
+        $this->assertNull(TaskList::withTrashed()->find($list->id));
         $this->assertGuest();
     }
 
