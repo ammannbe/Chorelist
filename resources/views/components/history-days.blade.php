@@ -2,7 +2,7 @@
 
 {{-- Timeline grouped by day: completions, changes and missed dates ($list/$task: JS expressions). --}}
 <div class="space-y-4">
-    <p x-show="!historyDays({{ $list }}, {{ $task }}).length" class="text-sm text-stone-500" x-text="$t('Nothing yet.')"></p>
+    <p x-show="!historyDays({{ $list }}, {{ $task }}).length" class="text-sm text-stone-500" x-text="{{ $task }} === null && taskSearchActive() ? nothingFound : $t('Nothing yet.')"></p>
     <template x-for="day in historyDays({{ $list }}, {{ $task }})" :key="day.day">
         <div>
             <h3 class="mb-1 text-xs font-medium text-stone-500 uppercase" x-text="day.day === today ? $t('Today') : date(day.day, { weekday: 'long', day: 'numeric', month: 'long' })"></h3>

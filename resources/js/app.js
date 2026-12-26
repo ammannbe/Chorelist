@@ -20,7 +20,9 @@ import {
     addDays, daysBetween, describeSchedule, formatDate, fromSchedule, MAX_DATES, missed, normalizeDates, nthLabel, occurrenceId, taskState, toSchedule, todayIn, upcoming, WEEKDAYS,
 } from './schedule.js';
 import { swipeRow } from './swipe.js';
-import { isTextEntry, keyboardOpen } from './tab-bar.js';
+import { isTextEntry, keyboardOpen, keyboardShown, viewportShrunk } from './tab-bar.js';
+import { searchFieldArea } from './search-field.js';
+import { taskSearchable, taskSearchArea } from './task-search.js';
 import { TEMPLATES, templateTask } from './templates.js';
 import { createUndoStore } from './undo.js';
 import { serverReachable, updateNoticeVisible } from './update-notice.js';
@@ -212,6 +214,10 @@ function emptyForm(listId, today) {
 }
 
 Alpine.data('chorelist', () => ({
+    // The ✕ of the search fields (<x-search-field>, search-field.js; `keyboardShown` set by watchKeyboard).
+    ...searchFieldArea(),
+    // Search in the task views: the magnifier next to the «+» opens a bar docked at the bottom (task-search.js).
+    ...taskSearchArea(),
     route: { view: 'home', id: null },
     newListName: '',
     busy: false,
@@ -255,6 +261,7 @@ Alpine.data('chorelist', () => ({
 
     init() {
         this.watchKeyboard();
+        this.watchTaskSearchLinks();
         // The "…" menu and the filter/sort popovers close on back like dialogs.
         const layers = closeLayersOnBack({
             menuOpen: () => this.menu !== null || this.openPopover !== null,
@@ -276,6 +283,8 @@ Alpine.data('chorelist', () => ({
             this.route = location.pathname === '/' ? { view, id } : { view: 'offline', id: null };
             this.menu = null;
             this.openPopover = null;
+            // Another view (tab, list, task): the search of the previous one is gone.
+            this.closeTaskSearch();
             this.form = null;
             if (this.route.view === 'new') this.form = emptyForm(id ?? this.newTaskList(), this.today);
             if (this.route.view === 'edit') this.openForm(id);
@@ -381,16 +390,17 @@ Alpine.data('chorelist', () => ({
     get agenda() {
         const filter = this.categoryFilter;
 
-        return this.grouped(this.visibleTasks.filter((task) => !filter || task.category === filter));
+        return this.grouped(this.searchedTasks(this.visibleTasks.filter((task) => !filter || task.category === filter)));
     },
     get listGroups() {
         if (!this.list) return [];
         const filter = this.categoryFilter;
 
-        return this.grouped(this.visibleTasks.filter((task) => task.task_list_id === this.list.id && (!filter || task.category === filter)));
+        return this.grouped(this.searchedTasks(this.visibleTasks.filter((task) => task.task_list_id === this.list.id && (!filter || task.category === filter))));
     },
+    /** Archived tasks of the shown list (collapsed; while searching the matches, shown expanded). */
     get archivedTasks() {
-        return this.list ? this.visibleTasks.filter((task) => task.task_list_id === this.list.id && task.archived) : [];
+        return this.list ? this.searchedTasks(this.visibleTasks.filter((task) => task.task_list_id === this.list.id && task.archived)) : [];
     },
     /** Categories of the shown list or of all lists (filter popover). */
     get listCategories() {
@@ -454,9 +464,9 @@ Alpine.data('chorelist', () => ({
 
     get suggestions() {
         if (!Alpine.store('prefs').recommendations) return [];
-        // The category filter of «Alle Aufgaben» applies to them too.
+        // The category filter and the search of «Alle Aufgaben» apply to them too.
         const filter = this.categoryFilter;
-        const entries = this.visibleTasks.filter((task) => !task.archived && (!filter || task.category === filter)).map((task) => ({ task, state: this.stateOf(task) }));
+        const entries = this.searchedTasks(this.visibleTasks.filter((task) => !task.archived && (!filter || task.category === filter))).map((task) => ({ task, state: this.stateOf(task) }));
 
         return recommendations({
             email: this.me,
@@ -666,6 +676,26 @@ Alpine.data('chorelist', () => ({
         history.back();
     },
 
+    /**
+     * The magnifier (task-search.js): on the tasks, history and collection dates tab (all lists or a list on this
+     * device) with tasks in the shown scope, not while the bar is open or the keyboard is open.
+     */
+    get showTaskSearchFab() {
+        return taskSearchable(this.route) && this.lists.length > 0 && (!this.route.id || this.list !== null)
+            && this.scopeTasks.length > 0 && !this.taskSearchOpen && !this.keyboardOpen;
+    },
+    /** Label of the magnifier and the search field of the shown view. */
+    get taskSearchLabel() {
+        const name = this.list?.name;
+        if (this.route.view === 'history') return name ? this.$t('Search the history of “:name”', { name }) : this.$t('Search the history');
+        if (this.route.view === 'collection') return name ? this.$t('Search the collection dates of “:name”', { name }) : this.$t('Search the collection dates');
+
+        return name ? this.$t('Search “:name”', { name }) : this.$t('Search all tasks');
+    },
+    /** A search without a match. */
+    get nothingFound() {
+        return this.$t('Nothing found for “:query”.', { query: this.taskQuery.trim() });
+    },
     /** The floating tab bar at the bottom: on the overview pages, hidden while the on-screen keyboard is open. */
     get showTabBar() {
         return this.showTabs && !this.keyboardOpen;
@@ -677,15 +707,30 @@ Alpine.data('chorelist', () => ({
      */
     watchKeyboard() {
         const coarse = window.matchMedia?.('(pointer: coarse)');
+        let settled = true;
+        let settleTimer = null;
         const update = () => {
-            this.keyboardOpen = keyboardOpen({
+            const state = {
                 textFocused: isTextEntry(document.activeElement),
                 coarse: Boolean(coarse?.matches),
                 viewportHeight: window.visualViewport?.height ?? null,
                 windowHeight: window.innerHeight,
-            });
+            };
+            // Measured once the keyboard has taken its room (Android resizes in steps while it slides in).
+            if (viewportShrunk(state.viewportHeight, state.windowHeight)) settled = true;
+            this.keyboardOpen = keyboardOpen(state);
+            // Stricter: the ✕ of the search fields hides only while the keyboard is really shown (search-field.js).
+            this.keyboardShown = keyboardShown({ ...state, settled });
         };
-        document.addEventListener('focusin', update);
+        document.addEventListener('focusin', () => {
+            settled = false;
+            clearTimeout(settleTimer);
+            settleTimer = setTimeout(() => {
+                settled = true;
+                update();
+            }, 1000);
+            update();
+        });
         // After focusout the focus may move to the next field: decide once it has moved.
         document.addEventListener('focusout', () => setTimeout(update, 0));
         window.visualViewport?.addEventListener('resize', update);
@@ -1419,7 +1464,9 @@ Alpine.data('chorelist', () => ({
     /** History grouped by day for display. */
     historyDays(listId, taskId = null) {
         const days = [];
-        for (const entry of this.history(listId, taskId).slice(0, 300)) {
+        // The search of the history tab (not the history of a task's details).
+        const entries = taskId ? this.history(listId, taskId) : this.searchedEntries(this.history(listId, taskId));
+        for (const entry of entries.slice(0, 300)) {
             if (days.at(-1)?.day !== entry.day) days.push({ day: entry.day, entries: [] });
             days.at(-1).entries.push(entry);
         }
@@ -1515,7 +1562,7 @@ Alpine.data('chorelist', () => ({
     get collectionDays() {
         const until = addDays(this.today, COLLECTION_DAYS);
         const days = new Map();
-        for (const task of this.scopeTasks) {
+        for (const task of this.searchedTasks(this.scopeTasks)) {
             if (task.mode !== 'dates' || task.archived) continue;
             for (const day of task.dates ?? []) {
                 if (day < this.today || day > until) continue;

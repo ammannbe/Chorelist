@@ -24,7 +24,7 @@ class AppShellStartTest extends TestCase
         $this->assertStringNotContainsString('<template x-if="!list">', $html);
 
         // Archived tasks only while expanded.
-        $this->assertStringContainsString('<template x-if="showArchived">', $html);
+        $this->assertStringContainsString('<template x-if="showArchived || taskSearchActive()">', $html);
         $this->assertStringNotContainsString('x-show="showArchived"', $html);
     }
 }
