@@ -38,5 +38,29 @@ export function keyboardOpen({ textFocused, coarse, viewportHeight = null, windo
     if (!textFocused) return false;
     if (coarse) return true;
 
+    return viewportShrunk(viewportHeight, windowHeight);
+}
+
+/** The visual viewport is clearly lower than the window (the keyboard covers the rest); false without the API. */
+export function viewportShrunk(viewportHeight, windowHeight) {
     return viewportHeight !== null && windowHeight - viewportHeight >= KEYBOARD_MIN_HEIGHT;
+}
+
+/**
+ * The on-screen keyboard is shown, stricter than `keyboardOpen` (same as Shoppinglist; the ✕ of the search fields,
+ * <x-search-field>, hides only then): a text field has the focus and the visual viewport is clearly lower than the
+ * window. On a touch device a field just focused counts as shown until the viewport was measured (`settled`: it
+ * shrank since the focus, or a moment passed), so nothing flashes while the keyboard slides in; a keyboard closed
+ * with the field still focused (Android back) then counts as hidden. Without the API a focused field on a touch
+ * device counts as shown.
+ *
+ * @param {object} state the state of `keyboardOpen` plus
+ * @param {boolean} [state.settled] the visual viewport shrank (or a moment passed) since the focus moved
+ */
+export function keyboardShown({ textFocused, coarse, viewportHeight = null, windowHeight = 0, settled = true }) {
+    if (!textFocused) return false;
+    if (viewportHeight === null) return Boolean(coarse);
+    if (viewportShrunk(viewportHeight, windowHeight)) return true;
+
+    return Boolean(coarse) && !settled;
 }

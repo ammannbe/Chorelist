@@ -17,7 +17,7 @@
     App shell: cached by the service worker and used offline. It must not contain user data
     or server side translations, the UI translates itself ($t) and reads the local database.
 --}}
-<body class="min-h-dvh bg-stone-50 text-stone-900 antialiased" :class="{ 'is-offline': !$store.sync.online, 'has-tab-bar': showTabBar }" x-data="chorelist" x-cloak>
+<body class="min-h-dvh bg-stone-50 text-stone-900 antialiased" :class="{ 'is-offline': !$store.sync.online, 'has-tab-bar': showTabBar, 'has-task-search': taskSearchOpen }" x-data="chorelist" x-cloak>
     <header class="sticky top-0 z-10 border-b border-stone-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div class="mx-auto flex h-12 max-w-xl items-center gap-2 px-3">
             <a :href="backLink" @click.prevent="goBack()" x-show="!showTabs && route.view !== 'offline'" class="icon-button" :aria-label="$t('Back')">
@@ -239,7 +239,8 @@
                         </ul>
                     </div>
 
-                    <template x-for="group in agenda.filter((group) => group.key !== 'later' || showLater)" :key="group.key">
+                    {{-- While searching every match is shown, «Später» too --}}
+                    <template x-for="group in agenda.filter((group) => group.key !== 'later' || showLater || taskSearchActive())" :key="group.key">
                         <div>
                             <h2 class="mb-2 text-sm font-medium" :class="group.key === 'overdue' ? 'text-red-700' : 'text-stone-600'"
                                 x-text="`${group.label} (${group.entries.length})`"></h2>
@@ -250,10 +251,12 @@
                             </ul>
                         </div>
                     </template>
-                    <button type="button" x-show="agenda.some((group) => group.key === 'later')" class="text-sm font-medium text-stone-600 underline"
+                    <button type="button" x-show="agenda.some((group) => group.key === 'later') && !taskSearchActive()" class="text-sm font-medium text-stone-600 underline"
                         @click="showLater = !showLater" x-text="showLater ? $t('Hide later tasks') : $t('Show later tasks (:count)', { count: agenda.find((group) => group.key === 'later')?.entries.length ?? 0 })"></button>
-                    <p x-show="lists.length && !agenda.length && !categoryFilter" class="py-8 text-center text-stone-500" x-text="$t('No tasks yet.')"></p>
-                    <p x-show="lists.length && !agenda.length && categoryFilter" class="py-8 text-center text-stone-500" x-text="$t('No tasks in this category.')"></p>
+                    <p x-show="lists.length && !agenda.length && !categoryFilter && !taskSearchActive()" class="py-8 text-center text-stone-500" x-text="$t('No tasks yet.')"></p>
+                    <p x-show="lists.length && !agenda.length && categoryFilter && !taskSearchActive()" class="py-8 text-center text-stone-500" x-text="$t('No tasks in this category.')"></p>
+                    {{-- Search (magnifier next to the «+», task-search.js): nothing matches (with the category filter) --}}
+                    <p x-show="lists.length && !agenda.length && taskSearchActive()" class="py-8 text-center text-stone-500" data-task-search-empty x-text="nothingFound"></p>
                 </div>
             </template>
         </section>
@@ -332,11 +335,13 @@
                         </a>
                     </template>
 
-                    <div x-show="!listGroups.length && !categoryFilter" class="space-y-3 py-6 text-center">
+                    <div x-show="!listGroups.length && !categoryFilter && !taskSearchActive()" class="space-y-3 py-6 text-center">
                         <p class="text-stone-500" x-text="$t('No tasks yet. Add the first one with +.')"></p>
                         <button type="button" class="button-secondary" @click="openTemplateDialog(list.id)" x-text="`📋 ${$t('Import from a template')}`"></button>
                     </div>
-                    <p x-show="!listGroups.length && categoryFilter" class="py-6 text-center text-stone-500" x-text="$t('No tasks in this category.')"></p>
+                    <p x-show="!listGroups.length && categoryFilter && !taskSearchActive()" class="py-6 text-center text-stone-500" x-text="$t('No tasks in this category.')"></p>
+                    {{-- Search (magnifier next to the «+», task-search.js): nothing matches, archived ones included --}}
+                    <p x-show="!listGroups.length && !archivedTasks.length && taskSearchActive()" class="py-6 text-center text-stone-500" data-task-search-empty x-text="nothingFound"></p>
 
                     <template x-for="group in listGroups" :key="group.key">
                         <div>
@@ -351,10 +356,10 @@
                     </template>
 
                     <div x-show="archivedTasks.length">
-                        <button type="button" class="mb-2 text-sm font-medium text-stone-600" @click="showArchived = !showArchived"
-                            x-text="`${$t('Archived')} (${archivedTasks.length}) ${showArchived ? '▾' : '▸'}`"></button>
-                        {{-- Built only while expanded (archived tasks pile up) --}}
-                        <template x-if="showArchived">
+                        <button type="button" class="mb-2 min-h-11 text-sm font-medium text-stone-600" @click="showArchived = !showArchived" :aria-expanded="showArchived || taskSearchActive()"
+                            x-text="`${$t('Archived')} (${archivedTasks.length}) ${showArchived || taskSearchActive() ? '▾' : '▸'}`"></button>
+                        {{-- Built only while expanded (archived tasks pile up); while searching the matches are shown --}}
+                        <template x-if="showArchived || taskSearchActive()">
                             <ul class="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white text-stone-500">
                                 <template x-for="task in archivedTasks" :key="task.id">
                                     <li class="flex items-center gap-3 px-4 py-3">
@@ -592,7 +597,8 @@
                             </ul>
                         </div>
                     </template>
-                    <div x-show="!collectionDays.length" class="space-y-2 py-6 text-center text-stone-500">
+                    <p x-show="!collectionDays.length && taskSearchActive()" class="py-6 text-center text-stone-500" data-task-search-empty x-text="nothingFound"></p>
+                    <div x-show="!collectionDays.length && !taskSearchActive()" class="space-y-2 py-6 text-center text-stone-500">
                         <p x-text="$t('No collection dates in the next 90 days.')"></p>
                         <p class="text-sm" x-text="$t('Import the collection calendar of your municipality, or add a task on specific dates.')"></p>
                     </div>
@@ -652,16 +658,26 @@
 
     {{-- New task (above the tab bar and the toasts) --}}
     {{-- From «Alle Aufgaben» the form takes the list a task was added to last (newTaskList), its list field is on top --}}
-    <a x-show="tab === 'tasks' && lists.length && (!route.id || list)" :href="`#/new/${route.view === 'list' ? route.id : ''}`"
+    <a x-show="tab === 'tasks' && lists.length && (!route.id || list) && !taskSearchOpen" :href="`#/new/${route.view === 'list' ? route.id : ''}`"
         class="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(1rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-20 grid size-14 place-items-center rounded-full bg-sky-700 text-white shadow-lg hover:bg-sky-800"
         :class="($store.undo.toast || $store.notice.text || $store.update.visible) && 'bottom-[calc(5rem+var(--tab-bar-space)+env(safe-area-inset-bottom))]'"
         :aria-label="$t('New task')">
         <svg viewBox="0 0 24 24" class="size-7"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
     </a>
 
+    {{-- Search (task-search.js, Benjamin's suggestion): a magnifier left of the «+» on the tasks tab, in the «+»'s place on
+         the history and collection dates tab (no «+» there; statistics have no rows). Opens the bar within the tap (keyboard
+         on iOS); hidden while it is open and while the view has no tasks. --}}
+    <button type="button" x-show="showTaskSearchFab" data-task-search-fab class="fab-search" @click="openTaskSearch()"
+        :class="[tab !== 'tasks' && 'fab-search-end', ($store.undo.toast || $store.notice.text || $store.update.visible) && 'fab-raised']"
+        :aria-label="taskSearchLabel" :title="taskSearchLabel">
+        <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+    </button>
+    <x-task-search />
+
     {{-- First visit: install hint for the current platform (above the tab bar) --}}
     <div x-show="$store.install.showHint && route.view === 'home' && !$store.undo.toast && !$store.notice.text && !$store.update.visible" x-transition
-        class="fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-lg bg-stone-900 p-4 text-sm text-white shadow-lg">
+        class="fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+var(--task-search-space,0px)+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-lg bg-stone-900 p-4 text-sm text-white shadow-lg">
         <p class="mb-1 font-semibold" x-text="$t('Install :app as an app')"></p>
         <p x-show="$store.install.prompt" x-text="$t('Works offline, starts from your home screen and can send push reminders.')"></p>
         <p x-show="!$store.install.prompt" x-text="$t($store.install.current.steps[0]) + ' ' + ($store.install.current.steps[1] ? $t($store.install.current.steps[1]) : '')"></p>
@@ -689,7 +705,7 @@
          shows; the install hint waits while it shows. The wrapper lets taps through, only the pill takes them.
          bg-sky-700 keeps its colour in dark mode (the palette swap turns sky-800 light). --}}
     <div x-show="$store.update.visible && !$store.undo.toast && !$store.notice.text" x-transition.opacity
-        data-update-notice class="pointer-events-none fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl justify-center">
+        data-update-notice class="pointer-events-none fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+var(--task-search-space,0px)+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl justify-center">
         <div role="status" aria-live="polite" class="pointer-events-auto flex max-w-full items-center gap-1 rounded-full bg-sky-700 py-0.5 pr-1 pl-4 text-sm text-white shadow-lg">
             <span class="min-w-0 truncate" x-text="$t('New version available')"></span>
             <button type="button" class="min-h-11 shrink-0 rounded-full px-3 font-semibold underline" @click="$store.update.reload()" x-text="$t('Reload')"></button>
@@ -699,12 +715,12 @@
 
     {{-- Short notices (e.g. offline) --}}
     <div x-show="$store.notice.text" x-transition role="alert"
-        class="fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-50 mx-auto max-w-xl rounded-lg bg-stone-900 px-4 py-3 text-sm text-white shadow-lg"
+        class="fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+var(--task-search-space,0px)+env(safe-area-inset-bottom))] z-50 mx-auto max-w-xl rounded-lg bg-stone-900 px-4 py-3 text-sm text-white shadow-lg"
         x-text="$store.notice.text" @click="$store.notice.text = null"></div>
 
     {{-- Undo (deletions, completions) --}}
     <div x-show="$store.undo.toast" x-transition role="status" aria-live="polite"
-        class="fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-lg bg-stone-900 px-4 py-1 text-sm text-white shadow-lg">
+        class="fixed inset-x-3 bottom-[calc(0.75rem+var(--tab-bar-space)+var(--task-search-space,0px)+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-lg bg-stone-900 px-4 py-1 text-sm text-white shadow-lg">
         <span class="min-w-0 flex-1 truncate py-2" x-text="$store.undo.toast?.message"></span>
         <button type="button" class="-mx-1 min-h-11 shrink-0 px-1 font-semibold text-sky-300 uppercase" @click="$store.undo.undo()" x-text="$t('Undo')"></button>
     </div>

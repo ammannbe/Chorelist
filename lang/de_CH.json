@@ -882,5 +882,14 @@
     "Due date": "Fälligkeit",
     "Name (A–Z)": "Name (A–Z)",
     "Points (most first)": "Punkte (meiste zuerst)",
-    "No tasks in this category.": "Keine Aufgaben in dieser Kategorie."
+    "No tasks in this category.": "Keine Aufgaben in dieser Kategorie.",
+    "Search all tasks": "Alle Aufgaben durchsuchen",
+    "Search “:name”": "«:name» durchsuchen",
+    "Search the history": "Verlauf durchsuchen",
+    "Search the history of “:name”": "Verlauf von «:name» durchsuchen",
+    "Search the collection dates": "Abfuhrtermine durchsuchen",
+    "Search the collection dates of “:name”": "Abfuhrtermine von «:name» durchsuchen",
+    "Close search": "Suche schliessen",
+    "Clear search": "Suche leeren",
+    "Nothing found for “:query”.": "Nichts gefunden für «:query»."
 }

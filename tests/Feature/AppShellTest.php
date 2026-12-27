@@ -25,7 +25,8 @@ class AppShellTest extends TestCase
         $this->assertStringContainsString('pb-[calc(6rem+var(--tab-bar-space)+env(safe-area-inset-bottom))]', $html);
         $this->assertStringContainsString('bottom-[calc(1rem+var(--tab-bar-space)+env(safe-area-inset-bottom))]', $html);
         $this->assertStringContainsString("'bottom-[calc(5rem+var(--tab-bar-space)+env(safe-area-inset-bottom))]'", $html);
-        $this->assertSame(4, substr_count($html, 'bottom-[calc(0.75rem+var(--tab-bar-space)+env(safe-area-inset-bottom))]'));
+        // Toasts, the update notice and the install hint also move above the open search bar (--task-search-space).
+        $this->assertSame(4, substr_count($html, 'bottom-[calc(0.75rem+var(--tab-bar-space)+var(--task-search-space,0px)+env(safe-area-inset-bottom))]'));
         $this->assertStringNotContainsString('bottom-[calc(0.75rem+env(safe-area-inset-bottom))]', $html);
     }
 
@@ -65,6 +66,32 @@ class AppShellTest extends TestCase
         $this->assertStringNotContainsString(":aria-label=\"\$t('Filter by category')\"", $html);
         $this->assertStringNotContainsString("\$t('Sort:')", $html);
         $this->assertSame(1, substr_count($html, 'x-model="historyFilter.member"'));
+    }
+
+    public function test_the_task_views_are_searched_from_a_magnifier_next_to_the_plus(): void
+    {
+        $html = html_entity_decode($this->get('/')->assertOk()->getContent(), ENT_QUOTES);
+        $css = file_get_contents(resource_path('css/app.css'));
+
+        // The magnifier (task-search.js): left of the «+» on the tasks tab, in its place on history/collection dates.
+        $this->assertStringContainsString('x-show="showTaskSearchFab" data-task-search-fab class="fab-search" @click="openTaskSearch()"', $html);
+        $this->assertStringContainsString("tab !== 'tasks' && 'fab-search-end'", $html);
+        $this->assertStringContainsString(':aria-label="taskSearchLabel"', $html);
+        $this->assertStringContainsString('right: calc(max(1rem, env(safe-area-inset-right)) + 4rem);', $css);
+        // Both round buttons hide while the bar is open; the bar is a non-modal dialog docked above the tab bar.
+        $this->assertStringContainsString('(!route.id || list) && !taskSearchOpen" :href=', $html);
+        $this->assertStringContainsString('<dialog x-ref="taskSearch" class="search-bar" data-task-search', $html);
+        $this->assertStringContainsString('@close="taskSearchClosed()"', $html);
+        $this->assertStringContainsString('@keydown.escape.prevent.stop="closeTaskSearch({ focus: true })"', $html);
+        $this->assertStringContainsString('role="search"', $html);
+        $this->assertStringContainsString("'has-task-search': taskSearchOpen", $html);
+        // The shared search field with its ✕ and a 44 px close button.
+        $this->assertStringContainsString('type="search" x-model="taskQuery"', $html);
+        $this->assertStringContainsString('data-search-clear x-show="searchClearShown(taskQuery)"', $html);
+        $this->assertStringContainsString('class="icon-button m-0 shrink-0 text-stone-500" data-task-search-close', $html);
+        // Nothing found: «Alle Aufgaben», one list, collection dates and the history.
+        $this->assertSame(3, substr_count($html, 'data-task-search-empty'));
+        $this->assertStringContainsString('null === null && taskSearchActive() ? nothingFound', $html);
     }
 
     public function test_touch_targets_are_at_least_44_px(): void
