@@ -47,3 +47,4 @@ See `0000-template.md`.
 | 0018 | [Delete the owner's shared lists by default when the account is deleted](0018-delete-shared-lists-by-default-when-the-owner-is-deleted.md) | accepted | 2026-12-26 |
 | 0019 | [Answer `app_user.deleted` synchronously and refuse linked and protected users](0019-refuse-app-user-deletion-of-linked-and-protected-users.md) | accepted | 2026-12-26 |
 | 0020 | [Open the task search from a magnifier next to the «+», docked above the tab bar](0020-place-the-task-search-bottom-right.md) | accepted | 2026-12-27 |
+| 0021 | [Show the SSO profile picture by its URL only; keep only https URLs on the issuer](0021-show-the-sso-profile-picture-by-url-only.md) | accepted | 2027-01-01 |

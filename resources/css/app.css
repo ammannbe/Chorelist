@@ -218,6 +218,11 @@ input[type='number']::-webkit-outer-spin-button {
     }
 
     /* Rows of "Manage account" in the settings (buttons, links and <summary>), dimmed offline. */
+    /* Profile picture of the signed-in user (resources/js/avatar.js): the image, otherwise the initials. */
+    .avatar {
+        @apply grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-sky-100 font-medium text-sky-900 select-none;
+    }
+
     .account-row {
         @apply flex w-full items-center justify-between gap-3 p-4 text-left hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent;
     }

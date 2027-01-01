@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import { accountSettings } from './account.js';
+import { userAvatar } from './avatar.js';
 import { createAnnouncementsStore } from './announcements.js';
 import { oidcNudge } from './oidc-nudge.js';
 import { addRxPlugin } from 'rxdb/plugins/core';
@@ -141,6 +142,7 @@ async function setLocale(locale) {
 Alpine.data('swipeRow', swipeRow);
 Alpine.data('viewSwitcher', viewSwitcher);
 Alpine.data('accountSettings', () => accountSettings({ ownerKey: OWNER_KEY }));
+Alpine.data('userAvatar', userAvatar);
 Alpine.data('oidcNudge', () => oidcNudge());
 
 // ---------------------------------------------------------------- task states (cached per data change)

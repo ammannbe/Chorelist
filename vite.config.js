@@ -55,7 +55,9 @@ export default defineConfig({
                     options: { precacheFallback: { fallbackURL: '/' } },
                 }, {
                     // Images of announcements (AccountManager, image_url changes with the image): readable offline.
-                    urlPattern: ({ request, url }) => request.destination === 'image' && /\/announcements\/[^/]+\/image$/.test(url.pathname),
+                    // Same origin only: cross-origin images (the profile picture on the OIDC issuer) get no route,
+                    // so they are never cached (no opaque entries) and fall back to the initials offline.
+                    urlPattern: ({ request, url, sameOrigin }) => sameOrigin && request.destination === 'image' && /\/announcements\/[^/]+\/image$/.test(url.pathname),
                     handler: 'CacheFirst',
                     options: {
                         cacheName: 'announcement-images',
